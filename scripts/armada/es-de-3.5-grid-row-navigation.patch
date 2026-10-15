@@ -1,0 +1,31 @@
+diff --git a/es-core/src/components/primary/GridComponent.h b/es-core/src/components/primary/GridComponent.h
+index a5e436e..d8481c9 100644
+--- a/es-core/src/components/primary/GridComponent.h
++++ b/es-core/src/components/primary/GridComponent.h
+@@ -1630,14 +1630,19 @@ template <typename T> void GridComponent<T>::onCursorChanged(const CursorState&
+     if (mSuppressTransitions)
+         animTime = 0.0f;
+ 
+-    const float visibleRows {mVisibleRows - 1.0f};
+     const float startRow {static_cast<float>(mScrollPos)};
+-    float endRow {static_cast<float>(mCursor / mColumns)};
+-
+-    if (endRow <= visibleRows)
+-        endRow = 0.0f;
+-    else
+-        endRow -= visibleRows;
++    const float visibleRows {std::max(1.0f, std::floor(mVisibleRows))};
++    const float firstVisibleRow {std::round(startRow)};
++    const float cursorRow {static_cast<float>(mCursor / mColumns)};
++    float endRow {firstVisibleRow};
++
++    // Keep the current viewport while the cursor moves between its visible rows. Only scroll
++    // once the cursor tries to leave at the top or bottom edge. Apart from feeling more natural,
++    // this makes reversing direction in a two-row grid move to the other row before scrolling.
++    if (cursorRow < firstVisibleRow)
++        endRow = cursorRow;
++    else if (cursorRow >= firstVisibleRow + visibleRows)
++        endRow = cursorRow - visibleRows + 1.0f;
+ 
+     Animation* anim {new LambdaAnimation(
+         [this, startPos, endPos, posMax, startRow, endRow](float t) {

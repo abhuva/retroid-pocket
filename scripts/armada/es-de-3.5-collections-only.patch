@@ -1,0 +1,269 @@
+diff --git a/es-app/src/SystemData.cpp b/es-app/src/SystemData.cpp
+index ee9feba..3e5d46b 100644
+--- a/es-app/src/SystemData.cpp
++++ b/es-app/src/SystemData.cpp
+@@ -1684,6 +1684,32 @@ bool SystemData::createSystemDirectories()
+     return false;
+ }
+ 
++bool SystemData::showOnlyCustomCollections()
++{
++    if (!Settings::getInstance()->getBool("CollectionOnlySystemView"))
++        return false;
++
++    return std::any_of(sSystemVector.cbegin(), sSystemVector.cend(),
++                       [](const SystemData* system) { return system->isCustomCollection(); });
++}
++
++const bool SystemData::isVisibleInSystemView() const
++{
++    return !showOnlyCustomCollections() || isCustomCollection();
++}
++
++SystemData* SystemData::getFirstVisibleSystem()
++{
++    const auto system = std::find_if(
++        sSystemVector.cbegin(), sSystemVector.cend(),
++        [](const SystemData* candidate) { return candidate->isVisibleInSystemView(); });
++
++    if (system == sSystemVector.cend())
++        return nullptr;
++
++    return *system;
++}
++
+ SystemData* SystemData::getSystemByName(const std::string& systemName)
+ {
+     for (auto it : sSystemVector) {
+@@ -1696,24 +1722,38 @@ SystemData* SystemData::getSystemByName(const std::string& systemName)
+ 
+ SystemData* SystemData::getNext() const
+ {
++    if (sSystemVector.empty())
++        return nullptr;
++
+     auto it = std::find(sSystemVector.cbegin(), sSystemVector.cend(), this);
+ 
+-    ++it;
+-    if (it == sSystemVector.cend())
+-        it = sSystemVector.cbegin();
++    for (size_t i {0}; i < sSystemVector.size(); ++i) {
++        ++it;
++        if (it == sSystemVector.cend())
++            it = sSystemVector.cbegin();
++        if ((*it)->isVisibleInSystemView())
++            return *it;
++    }
+ 
+-    return *it;
++    return const_cast<SystemData*>(this);
+ }
+ 
+ SystemData* SystemData::getPrev() const
+ {
++    if (sSystemVector.empty())
++        return nullptr;
++
+     auto it = std::find(sSystemVector.crbegin(), sSystemVector.crend(), this);
+ 
+-    ++it;
+-    if (it == sSystemVector.crend())
+-        it = sSystemVector.crbegin();
++    for (size_t i {0}; i < sSystemVector.size(); ++i) {
++        ++it;
++        if (it == sSystemVector.crend())
++            it = sSystemVector.crbegin();
++        if ((*it)->isVisibleInSystemView())
++            return *it;
++    }
+ 
+-    return *it;
++    return const_cast<SystemData*>(this);
+ }
+ 
+ std::string SystemData::getGamelistPath(bool forWrite) const
+@@ -1775,7 +1815,7 @@ SystemData* SystemData::getRandomSystem(const SystemData* currentSystem)
+ {
+     int total {0};
+     for (auto it = sSystemVector.cbegin(); it != sSystemVector.cend(); ++it) {
+-        if ((*it)->isGameSystem())
++        if ((*it)->isGameSystem() && (*it)->isVisibleInSystemView())
+             ++total;
+     }
+ 
+@@ -1793,7 +1833,7 @@ SystemData* SystemData::getRandomSystem(const SystemData* currentSystem)
+         int target {uniform_dist(engine)};
+ 
+         for (auto it = sSystemVector.cbegin(); it != sSystemVector.cend(); ++it) {
+-            if ((*it)->isGameSystem()) {
++            if ((*it)->isGameSystem() && (*it)->isVisibleInSystemView()) {
+                 if (target > 0) {
+                     --target;
+                 }
+diff --git a/es-app/src/SystemData.h b/es-app/src/SystemData.h
+index aab8020..5868568 100644
+--- a/es-app/src/SystemData.h
++++ b/es-app/src/SystemData.h
+@@ -176,11 +176,14 @@ public:
+         mIsGroupedCustomCollectionSystem = isGroupedCustom;
+     };
+     const bool isGameSystem() const { return mIsGameSystem; }
++    const bool isVisibleInSystemView() const;
+ 
+     static SystemData* getSystemByName(const std::string& systemName);
++    static SystemData* getFirstVisibleSystem();
+     SystemData* getNext() const;
+     SystemData* getPrev() const;
+     static SystemData* getRandomSystem(const SystemData* currentSystem);
++    static bool showOnlyCustomCollections();
+     FileData* getRandomGame(const FileData* currentGame = nullptr, bool gameSelectorMode = false);
+     FileData* getPlaceholder() { return mPlaceholder; }
+ 
+diff --git a/es-app/src/views/SystemView.cpp b/es-app/src/views/SystemView.cpp
+index edf65e8..b52bb26 100644
+--- a/es-app/src/views/SystemView.cpp
++++ b/es-app/src/views/SystemView.cpp
+@@ -78,6 +78,12 @@ void SystemView::onTransition()
+ 
+ void SystemView::goToSystem(SystemData* system, bool animate)
+ {
++    if (system == nullptr || !system->isVisibleInSystemView())
++        system = SystemData::getFirstVisibleSystem();
++
++    if (system == nullptr)
++        return;
++
+     mPrimary->setCursor(system);
+ 
+     for (auto& selector : mSystemElements[mPrimary->getCursor()].gameSelectors) {
+@@ -136,7 +142,9 @@ bool SystemView::input(InputConfig* config, Input input)
+             NavigationSounds::getInstance().playThemeNavigationSound(SYSTEMBROWSESOUND);
+             mPrimary->stopScrolling();
+             ViewController::getInstance()->cancelViewTransitions();
+-            mPrimary->setCursor(SystemData::getRandomSystem(mPrimary->getSelected()));
++            SystemData* randomSystem {SystemData::getRandomSystem(mPrimary->getSelected())};
++            if (randomSystem != nullptr)
++                mPrimary->setCursor(randomSystem);
+             return true;
+         }
+ 
+@@ -528,7 +536,9 @@ void SystemView::onCursorChanged(const CursorState& state)
+ 
+ void SystemView::populate()
+ {
+-    if (SystemData::sSystemVector.size() == 0)
++    SystemData* firstVisibleSystem {SystemData::getFirstVisibleSystem()};
++
++    if (SystemData::sSystemVector.size() == 0 || firstVisibleSystem == nullptr)
+         return;
+ 
+     LOG(LogDebug) << "SystemView::populate(): Populating primary element...";
+@@ -540,6 +550,9 @@ void SystemView::populate()
+     assert(selectedTheme != themes.cend());
+ 
+     for (auto it : SystemData::sSystemVector) {
++        if (!it->isVisibleInSystemView())
++            continue;
++
+         const std::shared_ptr<ThemeData>& theme {it->getTheme()};
+         std::string imagePath;
+         std::string defaultImagePath;
+@@ -623,7 +636,7 @@ void SystemView::populate()
+                 else if (element.second.type == "image" &&
+                          !(element.second.has("visible") && !element.second.get<bool>("visible"))) {
+                     // If this is the first system then forceload to avoid texture pop-in.
+-                    if (it == SystemData::sSystemVector.front())
++                    if (it == firstVisibleSystem)
+                         elements.imageComponents.emplace_back(
+                             std::make_unique<ImageComponent>(true));
+                     else
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index a9af826..fed8280 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -512,12 +512,12 @@ void ViewController::goToStart(bool playTransition)
+     SystemData* selectedSystem {nullptr};
+ 
+     if (requestedSystem == "") {
+-        selectedSystem = SystemData::sSystemVector.front();
++        selectedSystem = SystemData::getFirstVisibleSystem();
+     }
+     else {
+         for (auto it = SystemData::sSystemVector.cbegin(); // Line break.
+              it != SystemData::sSystemVector.cend(); ++it) {
+-            if ((*it)->getName() == requestedSystem) {
++            if ((*it)->getName() == requestedSystem && (*it)->isVisibleInSystemView()) {
+                 selectedSystem = *it;
+                 break;
+             }
+@@ -526,7 +526,7 @@ void ViewController::goToStart(bool playTransition)
+ 
+     // If the requested system doesn't exist.
+     if (selectedSystem == nullptr) {
+-        selectedSystem = SystemData::sSystemVector.front();
++        selectedSystem = SystemData::getFirstVisibleSystem();
+         Settings::getInstance()->setString("StartupSystem", "");
+     }
+ 
+@@ -544,12 +544,16 @@ void ViewController::ReloadAndGoToStart()
+ {
+     mWindow->renderSplashScreen(Window::SplashScreenState::RELOADING, 0.0f);
+     reloadAll();
++    SystemData* firstSystem {SystemData::getFirstVisibleSystem()};
++    if (firstSystem == nullptr)
++        return;
++
+     if (mState.viewing == ViewMode::GAMELIST) {
+-        goToSystemView(SystemData::sSystemVector.front(), false);
+-        goToSystem(SystemData::sSystemVector.front(), false);
++        goToSystemView(firstSystem, false);
++        goToSystem(firstSystem, false);
+     }
+     else {
+-        goToSystem(SystemData::sSystemVector.front(), false);
++        goToSystem(firstSystem, false);
+     }
+ }
+ 
+@@ -604,7 +608,15 @@ void ViewController::stopScrolling()
+ int ViewController::getSystemId(SystemData* system)
+ {
+     std::vector<SystemData*>& sysVec {SystemData::sSystemVector};
+-    return static_cast<int>(std::find(sysVec.cbegin(), sysVec.cend(), system) - sysVec.cbegin());
++    int visibleIndex {0};
++    for (auto candidate : sysVec) {
++        if (!candidate->isVisibleInSystemView())
++            continue;
++        if (candidate == system)
++            return visibleIndex;
++        ++visibleIndex;
++    }
++    return 0;
+ }
+ 
+ void ViewController::restoreViewPosition()
+@@ -625,6 +637,12 @@ void ViewController::goToSystemView(SystemData* system, bool playTransition)
+     if (mState.viewing == ViewMode::NOTHING)
+         applicationStartup = true;
+ 
++    if (system == nullptr || !system->isVisibleInSystemView())
++        system = SystemData::getFirstVisibleSystem();
++
++    if (system == nullptr)
++        return;
++
+     // Restore the X position for the view, if it was previously moved.
+     if (mWrappedViews)
+         restoreViewPosition();
+diff --git a/es-core/src/Settings.cpp b/es-core/src/Settings.cpp
+index d0c8264..43aa800 100644
+--- a/es-core/src/Settings.cpp
++++ b/es-core/src/Settings.cpp
+@@ -259,6 +259,7 @@ void Settings::setDefaults()
+     mStringMap["CollectionSystemsAuto"] = {"", ""};
+     mStringMap["CollectionSystemsCustom"] = {"", ""};
+     mStringMap["CollectionCustomGrouping"] = {"unthemed", "unthemed"};
++    mBoolMap["CollectionOnlySystemView"] = {false, false};
+     mBoolMap["FavFirstCustom"] = {false, false};
+     mBoolMap["FavStarCustom"] = {false, false};
+ 

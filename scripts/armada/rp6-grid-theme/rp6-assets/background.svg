@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#020202"/>
+      <stop offset="0.42" stop-color="#151006"/>
+      <stop offset="0.72" stop-color="#050403"/>
+      <stop offset="1" stop-color="#1b1306"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="24%" r="62%">
+      <stop offset="0" stop-color="#c49635" stop-opacity="0.22"/>
+      <stop offset="0.45" stop-color="#5c4016" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0.32" stop-color="#d9b86c" stop-opacity="0.025"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5c4115" stop-opacity="0"/>
+      <stop offset="0.22" stop-color="#9e7730" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#f1d48a" stop-opacity="0.9"/>
+      <stop offset="0.78" stop-color="#9e7730" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#5c4115" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <rect width="1920" height="1080" fill="url(#glow)"/>
+  <path d="M0 0H1920V250C1530 315 1230 175 925 222C565 277 312 338 0 270Z" fill="url(#shine)"/>
+  <path d="M0 1010C440 934 682 1002 1010 965C1335 928 1595 846 1920 910V1080H0Z" fill="#b58a38" fill-opacity="0.045"/>
+  <rect x="45" y="122" width="1830" height="2" fill="url(#gold)"/>
+  <rect x="45" y="555" width="1830" height="2" fill="url(#gold)" opacity="0.72"/>
+  <rect x="45" y="1018" width="1830" height="2" fill="url(#gold)" opacity="0.42"/>
+  <path d="M80 0L0 80V0ZM1920 0V80L1840 0ZM0 1080V1000L80 1080ZM1840 1080L1920 1000V1080Z" fill="#d9b86c" fill-opacity="0.22"/>
+</svg>

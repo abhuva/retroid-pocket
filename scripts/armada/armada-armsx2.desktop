@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARMSX2
+Comment=PlayStation 2 emulator for ARM64
+Exec=env QT_QPA_PLATFORM=wayland /var/home/armada/Applications/ARMSX2.AppImage
+Terminal=false
+Categories=Game;Emulator;
+X-Armada-Store=armsx2

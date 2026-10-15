@@ -1,0 +1,176 @@
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index c9ab199..905bb7a 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -59,21 +59,6 @@ ViewController::ViewController() noexcept
+ {
+     mState.viewing = ViewMode::NOTHING;
+     mState.previouslyViewed = ViewMode::NOTHING;
+-
+-    mGlobalSearchIndicator.setFont(Font::get(FONT_SIZE_SMALL));
+-    mGlobalSearchIndicator.setColor(0xE8C45CFF);
+-    mGlobalSearchIndicator.setBackgroundColor(0x080808E8);
+-    mGlobalSearchIndicator.setRenderBackground(true);
+-    mGlobalSearchIndicator.setBackgroundMargins(glm::vec2 {12.0f, 7.0f});
+-    mGlobalSearchIndicator.setBackgroundCornerRadius(6.0f);
+-
+-    mGlobalSearchNoResults.setFont(Font::get(FONT_SIZE_LARGE));
+-    mGlobalSearchNoResults.setColor(0xE8C45CFF);
+-    mGlobalSearchNoResults.setText(_("NO GAMES MATCH"));
+-    mGlobalSearchNoResultsHint.setFont(Font::get(FONT_SIZE_MEDIUM));
+-    mGlobalSearchNoResultsHint.setColor(0xD0D0D0FF);
+-    mGlobalSearchNoResultsHint.setText(_("PRESS R3 TO CHANGE OR CLEAR SEARCH"));
+ }
+ 
+ ViewController* ViewController::getInstance()
+@@ -1425,25 +1410,25 @@ void ViewController::render(const glm::mat4& parentTrans)
+             mRenderer->drawRect(0.0f, 0.0f, Renderer::getScreenWidth(),
+                                 Renderer::getScreenHeight(), 0x080808F8, 0x080808F8);
+-            mGlobalSearchNoResults.setPosition(
+-                (Renderer::getScreenWidth() - mGlobalSearchNoResults.getSize().x) / 2.0f,
++            mGlobalSearchNoResults->setPosition(
++                (Renderer::getScreenWidth() - mGlobalSearchNoResults->getSize().x) / 2.0f,
+                 Renderer::getScreenHeight() * 0.43f);
+-            mGlobalSearchNoResultsHint.setPosition(
+-                (Renderer::getScreenWidth() - mGlobalSearchNoResultsHint.getSize().x) / 2.0f,
++            mGlobalSearchNoResultsHint->setPosition(
++                (Renderer::getScreenWidth() - mGlobalSearchNoResultsHint->getSize().x) / 2.0f,
+                 Renderer::getScreenHeight() * 0.54f);
+-            mGlobalSearchNoResults.render(parentTrans);
+-            mGlobalSearchNoResultsHint.render(parentTrans);
++            mGlobalSearchNoResults->render(parentTrans);
++            mGlobalSearchNoResultsHint->render(parentTrans);
+         }
+         else {
+             const std::string indicatorText {FILTER_CHAR + " " + _("SEARCH") + ": " +
+                                              Utils::String::toUpper(
+                                                  SystemData::getGlobalSearch())};
+-            mGlobalSearchIndicator.setText(indicatorText, true,
+-                                           Renderer::getScreenWidth() * 0.46f);
+-            mGlobalSearchIndicator.setPosition(
+-                Renderer::getScreenWidth() - mGlobalSearchIndicator.getSize().x - 24.0f, 18.0f);
+-            mGlobalSearchIndicator.render(parentTrans);
++            mGlobalSearchIndicator->setText(indicatorText, true,
++                                            Renderer::getScreenWidth() * 0.46f);
++            mGlobalSearchIndicator->setPosition(
++                Renderer::getScreenWidth() - mGlobalSearchIndicator->getSize().x - 24.0f, 18.0f);
++            mGlobalSearchIndicator->render(parentTrans);
+         }
+     }
+ }
+@@ -1498,6 +1483,29 @@ void ViewController::openGlobalSearch()
+ 
+ void ViewController::preload()
+ {
++    // ViewController is constructed before Window::init() has established the screen size.
++    // Constructing TextComponents in the ViewController constructor therefore freezes ES-DE's
++    // cached default font sizes at the three-pixel minimum and makes every menu unreadable.
++    // Create the search-only text after renderer initialization instead.
++    mGlobalSearchIndicator = std::make_unique<TextComponent>();
++    mGlobalSearchIndicator->setFont(Font::get(FONT_SIZE_SMALL));
++    mGlobalSearchIndicator->setColor(0xE8C45CFF);
++    mGlobalSearchIndicator->setBackgroundColor(0x080808E8);
++    mGlobalSearchIndicator->setRenderBackground(true);
++    mGlobalSearchIndicator->setBackgroundMargins(glm::vec2 {12.0f, 7.0f});
++    mGlobalSearchIndicator->setBackgroundCornerRadius(6.0f);
++
++    mGlobalSearchNoResults = std::make_unique<TextComponent>();
++    mGlobalSearchNoResults->setFont(Font::get(FONT_SIZE_LARGE));
++    mGlobalSearchNoResults->setColor(0xE8C45CFF);
++    mGlobalSearchNoResults->setText(_("NO GAMES MATCH"));
++
++    mGlobalSearchNoResultsHint = std::make_unique<TextComponent>();
++    mGlobalSearchNoResultsHint->setFont(Font::get(FONT_SIZE_MEDIUM));
++    mGlobalSearchNoResultsHint->setColor(0xD0D0D0FF);
++    mGlobalSearchNoResultsHint->setText(_("PRESS R3 TO CHANGE OR CLEAR SEARCH"));
++
+     const unsigned int systemCount {static_cast<unsigned int>(SystemData::sSystemVector.size())};
+     // This reduces the amount of texture pop-in when loading theme extras.
+     if (!SystemData::sSystemVector.empty())
+@@ -1473,7 +1473,7 @@ void ViewController::openGlobalSearch()
+ 
+         SystemData::setGlobalSearch(trimmedQuery);
+         if (!SystemData::hasGlobalSearch() || SystemData::hasAnyGlobalSearchResults()) {
+-            reloadAll(false);
++            reloadAll(false, false);
+         }
+         else if (mState.viewing == ViewMode::GAMELIST) {
+             reloadGamelistView(mState.getSystem());
+@@ -1630,7 +1653,7 @@ void ViewController::reloadGamelistView(GamelistView* view, bool reloadTheme)
+         mCurrentView->onShow();
+ }
+ 
+-void ViewController::reloadAll(const bool resetFilters)
++void ViewController::reloadAll(const bool resetFilters, const bool reloadThemes)
+ {
+     if (mRenderer->getSDLWindow() == nullptr)
+         return;
+@@ -1650,12 +1673,14 @@ void ViewController::reloadAll(const bool resetFilters)
+ 
+     // Load themes, create GamelistViews and reset filters.
+     for (auto it = cursorMap.cbegin(); it != cursorMap.cend(); ++it) {
+-        it->first->loadTheme(ThemeTriggers::TriggerType::NONE);
++        if (reloadThemes)
++            it->first->loadTheme(ThemeTriggers::TriggerType::NONE);
+         if (resetFilters)
+             it->first->getIndex()->resetFilters();
+     }
+ 
+-    ThemeData::setThemeTransitions();
++    if (reloadThemes)
++        ThemeData::setThemeTransitions();
+ 
+     // Rebuild SystemListView.
+     mSystemListView.reset();
+@@ -1690,19 +1715,21 @@ void ViewController::reloadAll(const bool resetFilters)
+ 
+     // Load navigation sounds, either from the theme if it supports it, or otherwise from
+     // the bundled fallback sound files.
+-    NavigationSounds::getInstance().deinit();
++    if (reloadThemes)
++        NavigationSounds::getInstance().deinit();
+     bool themeSoundSupport {false};
+     for (SystemData* system : SystemData::sSystemVector) {
+-        if (system->getTheme()->hasView("all")) {
++        if (reloadThemes && system->getTheme()->hasView("all")) {
+             NavigationSounds::getInstance().loadThemeNavigationSounds(system->getTheme().get());
+             themeSoundSupport = true;
+             break;
+         }
+     }
+-    if (!SystemData::sSystemVector.empty() && !themeSoundSupport)
++    if (reloadThemes && !SystemData::sSystemVector.empty() && !themeSoundSupport)
+         NavigationSounds::getInstance().loadThemeNavigationSounds(nullptr);
+ 
+-    ThemeData::themeLoadedLogOutput();
++    if (reloadThemes)
++        ThemeData::themeLoadedLogOutput();
+ 
+     mCurrentView->onShow();
+     updateHelpPrompts();
+diff --git a/es-app/src/views/ViewController.h b/es-app/src/views/ViewController.h
+index 1facbb4..e214470 100644
+--- a/es-app/src/views/ViewController.h
++++ b/es-app/src/views/ViewController.h
+@@ -54,7 +54,7 @@ public:
+         reloadGamelistView(getGamelistView(system).get(), reloadTheme);
+     }
+     // Reload everything with a theme, used when the "Theme" setting changes.
+-    void reloadAll(const bool resetFilters = true);
++    void reloadAll(const bool resetFilters = true, const bool reloadThemes = true);
+ 
+     // On window size changes we need to deinit/init the application, reload the systems etc.
+     void setWindowSizeChanged(const int width, const int height);
+@@ -189,9 +189,9 @@ private:
+     std::shared_ptr<GuiComponent> mCurrentView;
+     std::shared_ptr<GuiComponent> mPreviousView;
+     std::shared_ptr<GuiComponent> mSkipView;
+-    TextComponent mGlobalSearchIndicator;
+-    TextComponent mGlobalSearchNoResults;
+-    TextComponent mGlobalSearchNoResultsHint;
++    std::unique_ptr<TextComponent> mGlobalSearchIndicator;
++    std::unique_ptr<TextComponent> mGlobalSearchNoResults;
++    std::unique_ptr<TextComponent> mGlobalSearchNoResultsHint;
+     std::map<SystemData*, std::shared_ptr<GamelistView>> mGamelistViews;
+     std::shared_ptr<SystemView> mSystemListView;
+     ViewTransitionAnimation mLastTransitionAnim;

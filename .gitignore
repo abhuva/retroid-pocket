@@ -1,0 +1,27 @@
+# Local backups and downloaded installers
+/backups/
+/downloads/
+*.apk
+
+# Copyrighted firmware kept locally; never commit it.
+/bios/
+
+# Local game library and generated organization workspace. These may contain
+# copyrighted dumps and can be hundreds of gigabytes; never commit them.
+/ROM/
+/rom/
+/ROMs/
+/roms/
+
+# Raw device diagnostics copied for local comparison. Summarize relevant,
+# non-sensitive conclusions in the tracked documentation instead.
+/captures/
+
+# Generated Python bytecode and local interpreter caches.
+__pycache__/
+*.py[cod]
+
+# Private local feedback, captures and editor state
+/monitor-feedback.md
+/screenshots/
+/.obsidian/

@@ -1,0 +1,50 @@
+diff --git a/es-core/src/components/primary/CarouselComponent.h b/es-core/src/components/primary/CarouselComponent.h
+--- a/es-core/src/components/primary/CarouselComponent.h
++++ b/es-core/src/components/primary/CarouselComponent.h
+@@ -615,6 +615,22 @@ template <typename T> bool CarouselComponent<T>::input(InputConfig* config, Inpu
+                 }
+                 break;
+         }
++        if (mGamelistView &&
++            (mType == CarouselType::HORIZONTAL ||
++             mType == CarouselType::HORIZONTAL_WHEEL)) {
++            if (config->isMappedLike("up", input)) {
++                if (mCancelTransitionsCallback)
++                    mCancelTransitionsCallback();
++                List::listInput(-5);
++                return true;
++            }
++            if (config->isMappedLike("down", input)) {
++                if (mCancelTransitionsCallback)
++                    mCancelTransitionsCallback();
++                List::listInput(5);
++                return true;
++            }
++        }
+         if (mGamelistView) {
+             if (config->isMappedLike("leftshoulder", input)) {
+                 if (mCancelTransitionsCallback)
+@@ -622,9 +638,9 @@ template <typename T> bool CarouselComponent<T>::input(InputConfig* config, Inpu
+-                if (mEntries.size() < 10 && getCursor() != 0) {
++                if (mEntries.size() < 5 && getCursor() != 0) {
+                     mTriggerJump = true;
+                     return this->listFirstRow();
+                 }
+                 else {
+-                    List::listInput(-10);
++                    List::listInput(-5);
+                     return true;
+                 }
+             }
+@@ -634,9 +650,9 @@ template <typename T> bool CarouselComponent<T>::input(InputConfig* config, Inpu
+-                if (mEntries.size() < 10 && getCursor() != static_cast<int>(mEntries.size()) - 1) {
++                if (mEntries.size() < 5 && getCursor() != static_cast<int>(mEntries.size()) - 1) {
+                     mTriggerJump = true;
+                     return this->listLastRow();
+                 }
+                 else {
+-                    List::listInput(10);
++                    List::listInput(5);
+                     return true;
+                 }
+             }

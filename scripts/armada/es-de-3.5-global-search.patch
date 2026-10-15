@@ -1,0 +1,397 @@
+diff --git a/es-app/src/FileFilterIndex.cpp b/es-app/src/FileFilterIndex.cpp
+index b8b8805..f63cb6b 100644
+--- a/es-app/src/FileFilterIndex.cpp
++++ b/es-app/src/FileFilterIndex.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include "FileData.h"
+ #include "Log.h"
++#include "SystemData.h"
+ #include "Settings.h"
+ #include "UIModeController.h"
+ #include "utils/LocalizationUtil.h"
+@@ -409,7 +410,14 @@ bool FileFilterIndex::showFile(FileData* game)
+     bool nameMatch = false;
++    const bool globalNameMatch {SystemData::matchesGlobalSearch(game)};
+     bool keepGoing = false;
+ 
++    // The RP6 collection-only frontend has a transient global search which is
++    // combined with, rather than replacing, ES-DE's per-system filters.
++    if (SystemData::hasGlobalSearch() && !globalNameMatch)
++        return false;
++    if (SystemData::hasGlobalSearch())
++        nameMatch = true;
++
+     // Name filters take precedence over all other filters, so if there is no match for
+     // the game name, then always return false.
+     if (mTextFilter != "" &&
+@@ -459,11 +467,12 @@ bool FileFilterIndex::isFiltered()
+     if (UIModeController::getInstance()->isUIModeKid()) {
+-        return (mFilterByText || mFilterByRatings || mFilterByDeveloper || mFilterByPublisher ||
+-                mFilterByGenre || mFilterByPlayers || mFilterByFavorites || mFilterByCompleted ||
+-                mFilterByHidden || mFilterByBroken || mFilterByController || mFilterByAltemulator);
++        return (SystemData::hasGlobalSearch() || mFilterByText || mFilterByRatings ||
++                mFilterByDeveloper || mFilterByPublisher || mFilterByGenre || mFilterByPlayers ||
++                mFilterByFavorites || mFilterByCompleted || mFilterByHidden || mFilterByBroken ||
++                mFilterByController || mFilterByAltemulator);
+     }
+     else {
+-        return (mFilterByText || mFilterByRatings || mFilterByDeveloper || mFilterByPublisher ||
+-                mFilterByGenre || mFilterByPlayers || mFilterByFavorites || mFilterByCompleted ||
+-                mFilterByKidGame || mFilterByHidden || mFilterByBroken || mFilterByController ||
+-                mFilterByAltemulator);
++        return (SystemData::hasGlobalSearch() || mFilterByText || mFilterByRatings ||
++                mFilterByDeveloper || mFilterByPublisher || mFilterByGenre || mFilterByPlayers ||
++                mFilterByFavorites || mFilterByCompleted || mFilterByKidGame || mFilterByHidden ||
++                mFilterByBroken || mFilterByController || mFilterByAltemulator);
+     }
+ }
+diff --git a/es-app/src/SystemData.cpp b/es-app/src/SystemData.cpp
+index 2fe7c39..390163b 100644
+--- a/es-app/src/SystemData.cpp
++++ b/es-app/src/SystemData.cpp
+@@ -29,8 +29,12 @@
+ #include <SDL2/SDL_timer.h>
+ 
+ #include <fstream>
++#include <sstream>
+ #include <pugixml.hpp>
+ #include <random>
++#include <unicode/normalizer2.h>
++#include <unicode/uchar.h>
++#include <unicode/unistr.h>
+ 
+ FindRules::FindRules()
+ {
+@@ -1684,6 +1688,68 @@ bool SystemData::createSystemDirectories()
+     return false;
+ }
+ 
++std::string SystemData::normalizeGlobalSearchText(const std::string& text)
++{
++    UErrorCode status {U_ZERO_ERROR};
++    const icu::Normalizer2* normalizer {icu::Normalizer2::getNFDInstance(status)};
++    icu::UnicodeString source {icu::UnicodeString::fromUTF8(Utils::String::toUpper(text))};
++    icu::UnicodeString decomposed;
++    normalizer->normalize(source, decomposed, status);
++
++    if (U_FAILURE(status))
++        return Utils::String::toUpper(text);
++
++    icu::UnicodeString normalized;
++    bool previousSpace {true};
++    for (int32_t i {0}; i < decomposed.length();) {
++        const UChar32 character {decomposed.char32At(i)};
++        i += U16_LENGTH(character);
++        const int8_t type {u_charType(character)};
++
++        if (type == U_NON_SPACING_MARK || type == U_COMBINING_SPACING_MARK ||
++            type == U_ENCLOSING_MARK)
++            continue;
++
++        if (u_isalnum(character)) {
++            normalized.append(character);
++            previousSpace = false;
++        }
++        else if (!previousSpace) {
++            normalized.append(static_cast<UChar32>(' '));
++            previousSpace = true;
++        }
++    }
++
++    std::string result;
++    normalized.toUTF8String(result);
++    return Utils::String::trim(result);
++}
++
++void SystemData::setGlobalSearch(const std::string& query)
++{
++    sGlobalSearch = Utils::String::trim(query);
++    sNormalizedGlobalSearch = normalizeGlobalSearchText(sGlobalSearch);
++    if (sNormalizedGlobalSearch.empty())
++        sGlobalSearch.clear();
++}
++
++bool SystemData::matchesGlobalSearch(FileData* game)
++{
++    if (!hasGlobalSearch())
++        return true;
++
++    const std::string haystack {
++        normalizeGlobalSearchText(game->getName() + " " + game->getSortName())};
++    std::istringstream queryStream {sNormalizedGlobalSearch};
++    std::string token;
++    while (queryStream >> token) {
++        if (haystack.find(token) == std::string::npos)
++            return false;
++    }
++    return true;
++}
++
++bool SystemData::hasGlobalSearchResults() const
++{
++    if (!hasGlobalSearch())
++        return true;
++    for (FileData* game : mRootFolder->getFilesRecursive(GAME, false)) {
++        if (matchesGlobalSearch(game))
++            return true;
++    }
++    return false;
++}
++
++bool SystemData::hasAnyGlobalSearchResults()
++{
++    return std::any_of(sSystemVector.cbegin(), sSystemVector.cend(), [](const SystemData* system) {
++        return system->isCustomCollection() && system->hasGlobalSearchResults();
++    });
++}
++
+ bool SystemData::showOnlyCustomCollections()
+ {
+     if (!Settings::getInstance()->getBool("CollectionOnlySystemView"))
+@@ -1695,7 +1761,10 @@ bool SystemData::showOnlyCustomCollections()
+ 
+ const bool SystemData::isVisibleInSystemView() const
+ {
+-    return !showOnlyCustomCollections() || isCustomCollection();
++    if (!showOnlyCustomCollections())
++        return true;
++
++    return isCustomCollection() && (!hasGlobalSearch() || hasGlobalSearchResults());
+ }
+ 
+ SystemData* SystemData::getFirstVisibleSystem()
+diff --git a/es-app/src/SystemData.h b/es-app/src/SystemData.h
+index 65fc252..6c61356 100644
+--- a/es-app/src/SystemData.h
++++ b/es-app/src/SystemData.h
+@@ -185,6 +185,15 @@ public:
+     static SystemData* getRandomSystem(const SystemData* currentSystem);
+     static bool showOnlyCustomCollections();
++    static void setGlobalSearch(const std::string& query);
++    static const std::string& getGlobalSearch() { return sGlobalSearch; }
++    static bool hasGlobalSearch() { return !sNormalizedGlobalSearch.empty(); }
++    static bool matchesGlobalSearch(FileData* game);
++    static bool hasAnyGlobalSearchResults();
++    bool hasGlobalSearchResults() const;
+     FileData* getRandomGame(const FileData* currentGame = nullptr, bool gameSelectorMode = false);
+     FileData* getPlaceholder() { return mPlaceholder; }
+@@ -215,6 +224,10 @@ private:
+     void indexAllGameFilters(const FileData* folder);
+     void setIsGameSystemStatus();
++    static std::string normalizeGlobalSearchText(const std::string& text);
++
++    static inline std::string sGlobalSearch;
++    static inline std::string sNormalizedGlobalSearch;
+ 
+     FileFilterIndex* mFilterIndex;
+diff --git a/es-app/src/views/GamelistView.cpp b/es-app/src/views/GamelistView.cpp
+index f9cc276..318b878 100644
+--- a/es-app/src/views/GamelistView.cpp
++++ b/es-app/src/views/GamelistView.cpp
+@@ -599,8 +599,10 @@ std::vector<HelpPrompt> GamelistView::getHelpPrompts()
+     if (mRoot->getSystem()->isGameSystem() &&
+         (Settings::getInstance()->getString("RandomEntryButton") == "games" ||
+          Settings::getInstance()->getString("RandomEntryButton") == "gamessystems"))
+-        prompts.push_back(HelpPrompt("thumbstickclick", _("random")));
++        prompts.push_back(HelpPrompt("thumbstickclick", _("L3 random / R3 search")));
++    else
++        prompts.push_back(HelpPrompt("thumbstickclick", _("R3 search")));
+ 
+     if (mRoot->getSystem()->getThemeFolder() == "custom-collections" &&
+         !CollectionSystemsManager::getInstance()->isEditing() && mCursorStack.empty() &&
+diff --git a/es-app/src/views/SystemView.cpp b/es-app/src/views/SystemView.cpp
+index b52bb26..c325976 100644
+--- a/es-app/src/views/SystemView.cpp
++++ b/es-app/src/views/SystemView.cpp
+@@ -249,8 +249,10 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
+     prompts.push_back(HelpPrompt("a", _("select")));
+ 
+     if (Settings::getInstance()->getString("RandomEntryButton") == "gamessystems")
+-        prompts.push_back(HelpPrompt("thumbstickclick", _("random")));
++        prompts.push_back(HelpPrompt("thumbstickclick", _("L3 random / R3 search")));
++    else
++        prompts.push_back(HelpPrompt("thumbstickclick", _("R3 search")));
+ 
+     if (Settings::getInstance()->getBool("ScreensaverControls"))
+         prompts.push_back(HelpPrompt("x", _("screensaver")));
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index 44c99a4..347bb06 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -59,6 +59,21 @@ ViewController::ViewController() noexcept
+ {
+     mState.viewing = ViewMode::NOTHING;
+     mState.previouslyViewed = ViewMode::NOTHING;
++
++    mGlobalSearchIndicator.setFont(Font::get(FONT_SIZE_SMALL));
++    mGlobalSearchIndicator.setColor(0xE8C45CFF);
++    mGlobalSearchIndicator.setBackgroundColor(0x080808E8);
++    mGlobalSearchIndicator.setRenderBackground(true);
++    mGlobalSearchIndicator.setBackgroundMargins(glm::vec2 {12.0f, 7.0f});
++    mGlobalSearchIndicator.setBackgroundCornerRadius(6.0f);
++
++    mGlobalSearchNoResults.setFont(Font::get(FONT_SIZE_LARGE));
++    mGlobalSearchNoResults.setColor(0xE8C45CFF);
++    mGlobalSearchNoResults.setText(_("NO GAMES MATCH"));
++    mGlobalSearchNoResultsHint.setFont(Font::get(FONT_SIZE_MEDIUM));
++    mGlobalSearchNoResultsHint.setColor(0xD0D0D0FF);
++    mGlobalSearchNoResultsHint.setText(_("PRESS R3 TO CHANGE OR CLEAR SEARCH"));
+ }
+@@ -1314,6 +1329,12 @@ bool ViewController::input(InputConfig* config, Input input)
+         }
+     }
+ 
++    if (input.value != 0 && config->isMappedTo("rightthumbstickclick", input) &&
++        Settings::getInstance()->getBool("CollectionOnlySystemView") && mCurrentView != nullptr) {
++        openGlobalSearch();
++        return true;
++    }
++
++    // The zero-results view deliberately has no implicit navigation target. Keep it stable until
++    // the owner changes or clears the query with R3.
++    if (input.value != 0 && SystemData::hasGlobalSearch() &&
++        !SystemData::hasAnyGlobalSearchResults())
++        return true;
++
+     // Open the main menu.
+     if (!(UIModeController::getInstance()->isUIModeKid() &&
+           !Settings::getInstance()->getBool("EnableMenuKidMode")) &&
+@@ -1401,6 +1422,36 @@ void ViewController::render(const glm::mat4& parentTrans)
+                             fadeColor, fadeColor);
+     }
++
++    if (SystemData::hasGlobalSearch()) {
++        if (!SystemData::hasAnyGlobalSearchResults()) {
++            mRenderer->setMatrix(parentTrans);
++            mRenderer->drawRect(0.0f, 0.0f, Renderer::getScreenWidth(),
++                                Renderer::getScreenHeight(), 0x080808F8, 0x080808F8);
++            mGlobalSearchNoResults.setPosition(
++                (Renderer::getScreenWidth() - mGlobalSearchNoResults.getSize().x) / 2.0f,
++                Renderer::getScreenHeight() * 0.43f);
++            mGlobalSearchNoResultsHint.setPosition(
++                (Renderer::getScreenWidth() - mGlobalSearchNoResultsHint.getSize().x) / 2.0f,
++                Renderer::getScreenHeight() * 0.54f);
++            mGlobalSearchNoResults.render(parentTrans);
++            mGlobalSearchNoResultsHint.render(parentTrans);
++        }
++        else {
++            const std::string indicatorText {FILTER_CHAR + " " + _("SEARCH") + ": " +
++                                             Utils::String::toUpper(
++                                                 SystemData::getGlobalSearch())};
++            mGlobalSearchIndicator.setText(indicatorText, true,
++                                           Renderer::getScreenWidth() * 0.46f);
++            mGlobalSearchIndicator.setPosition(
++                Renderer::getScreenWidth() - mGlobalSearchIndicator.getSize().x - 24.0f, 18.0f);
++            mGlobalSearchIndicator.render(parentTrans);
++        }
++    }
+ }
++
++void ViewController::openGlobalSearch()
++{
++    stopScrolling();
++    cancelViewTransitions();
++    setHelpComponentsVisibility(false);
++    mCurrentView->pauseViewVideos();
++    mCurrentView->stopGamelistFadeAnimations();
++    mWindow->setAllowTextScrolling(false);
++    mWindow->setAllowFileAnimation(false);
++
++    auto applySearch = [this](const std::string& query) {
++        const std::string trimmedQuery {Utils::String::trim(query)};
++        if (trimmedQuery == SystemData::getGlobalSearch())
++            return;
++
++        SystemData::setGlobalSearch(trimmedQuery);
++        if (!SystemData::hasGlobalSearch() || SystemData::hasAnyGlobalSearchResults()) {
++            reloadAll(false);
++        }
++        else if (mState.viewing == ViewMode::GAMELIST) {
++            reloadGamelistView(mState.getSystem());
++        }
++        updateHelpPrompts();
++    };
++
++    if (Settings::getInstance()->getBool("VirtualKeyboard")) {
++        mWindow->pushGui(new GuiTextEditKeyboardPopup(
++            0.0f, _("GLOBAL SEARCH"), SystemData::getGlobalSearch(), applySearch, false,
++            _("APPLY"), _("APPLY GLOBAL SEARCH?"),
++            _("FILTERS EVERY COLLECTION AND HIDES EMPTY CATEGORIES"), "", "", _("CLEAR SEARCH")));
++    }
++    else {
++        mWindow->pushGui(new GuiTextEditPopup(
++            _("GLOBAL SEARCH"), SystemData::getGlobalSearch(), applySearch, false, _("APPLY"),
++            _("APPLY GLOBAL SEARCH?"),
++            _("FILTERS EVERY COLLECTION AND HIDES EMPTY CATEGORIES"), "", "", _("CLEAR SEARCH")));
++    }
++}
+ 
+ void ViewController::preload()
+ {
+@@ -1574,7 +1631,7 @@ void ViewController::reloadGamelistView(GamelistView* view, bool reloadTheme)
+         mCurrentView->onShow();
+ }
+ 
+-void ViewController::reloadAll()
++void ViewController::reloadAll(const bool resetFilters)
+ {
+     if (mRenderer->getSDLWindow() == nullptr)
+         return;
+@@ -1595,7 +1652,8 @@ void ViewController::reloadAll()
+     // Load themes, create GamelistViews and reset filters.
+     for (auto it = cursorMap.cbegin(); it != cursorMap.cend(); ++it) {
+         it->first->loadTheme(ThemeTriggers::TriggerType::NONE);
+-        it->first->getIndex()->resetFilters();
++        if (resetFilters)
++            it->first->getIndex()->resetFilters();
+     }
+ 
+     ThemeData::setThemeTransitions();
+@@ -1620,6 +1678,10 @@ void ViewController::reloadAll(const bool resetFilters)
+     }
+     else if (mState.viewing == ViewMode::SYSTEM_SELECT) {
+         SystemData* system {mState.getSystem()};
++        if (!system->isVisibleInSystemView()) {
++            system = SystemData::getFirstVisibleSystem();
++            mState.system = system;
++        }
+         mSystemListView->goToSystem(system, false);
+         mCurrentView = mSystemListView;
+         mCamera[3].x = 0.0f;
+diff --git a/es-app/src/views/ViewController.h b/es-app/src/views/ViewController.h
+index db20a58..03d5bb0 100644
+--- a/es-app/src/views/ViewController.h
++++ b/es-app/src/views/ViewController.h
+@@ -11,6 +11,7 @@
+ #include "FileData.h"
+ #include "GuiComponent.h"
+ #include "guis/GuiMsgBox.h"
++#include "components/TextComponent.h"
+ #include "renderers/Renderer.h"
+ #include "utils/StringUtil.h"
+@@ -55,7 +56,7 @@ public:
+         reloadGamelistView(getGamelistView(system).get(), reloadTheme);
+     }
+     // Reload everything with a theme, used when the "Theme" setting changes.
+-    void reloadAll();
++    void reloadAll(const bool resetFilters = true);
+ 
+     // On window size changes we need to deinit/init the application, reload the systems etc.
+     void setWindowSizeChanged(const int width, const int height);
+@@ -71,6 +72,7 @@ public:
+     void goToSystem(SystemData* system, bool animate);
+     void goToStart(bool playTransition);
+     void ReloadAndGoToStart();
++    void openGlobalSearch();
+ 
+     // Functions to make the GUI behave properly.
+     bool isCameraMoving();
+@@ -189,6 +191,9 @@ private:
+     std::shared_ptr<GuiComponent> mPreviousView;
+     std::shared_ptr<GuiComponent> mSkipView;
++    TextComponent mGlobalSearchIndicator;
++    TextComponent mGlobalSearchNoResults;
++    TextComponent mGlobalSearchNoResultsHint;
+     std::map<SystemData*, std::shared_ptr<GamelistView>> mGamelistViews;
+     std::shared_ptr<SystemView> mSystemListView;

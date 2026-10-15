@@ -1,0 +1,40 @@
+diff --git a/es-core/src/components/primary/GridComponent.h b/es-core/src/components/primary/GridComponent.h
+index 2936478..a5e436e 100644
+--- a/es-core/src/components/primary/GridComponent.h
++++ b/es-core/src/components/primary/GridComponent.h
+@@ -622,6 +622,26 @@ template <typename T> bool GridComponent<T>::input(InputConfig* config, Input in
+                 }
+                 return true;
+             }
++            if (config->isMappedLike("leftshoulder", input)) {
++                if (mCursor != 0) {
++                    if (mCancelTransitionsCallback)
++                        mCancelTransitionsCallback();
++                    const int pageSize {
++                        std::max(1, mColumns * static_cast<int>(std::floor(mVisibleRows)))};
++                    List::listInput(-pageSize);
++                }
++                return true;
++            }
++            if (config->isMappedLike("rightshoulder", input)) {
++                if (mCursor != size() - 1) {
++                    if (mCancelTransitionsCallback)
++                        mCancelTransitionsCallback();
++                    const int pageSize {
++                        std::max(1, mColumns * static_cast<int>(std::floor(mVisibleRows)))};
++                    List::listInput(pageSize);
++                }
++                return true;
++            }
+             if (config->isMappedLike("lefttrigger", input)) {
+                 if (getCursor() == 0)
+                     return true;
+@@ -640,6 +660,8 @@ template <typename T> bool GridComponent<T>::input(InputConfig* config, Input in
+         else {
+             if (config->isMappedLike("left", input) || config->isMappedLike("right", input) ||
+                 config->isMappedLike("up", input) || config->isMappedLike("down", input) ||
++                config->isMappedLike("leftshoulder", input) ||
++                config->isMappedLike("rightshoulder", input) ||
+                 config->isMappedLike("lefttrigger", input) ||
+                 config->isMappedLike("righttrigger", input)) {
+                 if (isScrolling())

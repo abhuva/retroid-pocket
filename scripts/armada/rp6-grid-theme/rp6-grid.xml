@@ -1,0 +1,193 @@
+<theme>
+    <view name="system">
+        <image name="polishedSystemBackground">
+            <pos>0 0</pos>
+            <size>1 1</size>
+            <origin>0 0</origin>
+            <path>./rp6-assets/background.svg</path>
+            <zIndex>1</zIndex>
+        </image>
+
+        <carousel name="systemCarousel">
+            <unfocusedItemOpacity>0.92</unfocusedItemOpacity>
+            <unfocusedItemSaturation>0.88</unfocusedItemSaturation>
+            <color>00000000</color>
+            <textColor>F4E4B2FF</textColor>
+        </carousel>
+
+        <image name="lineUpperLeft">
+            <color>D9B86CFF</color>
+        </image>
+        <image name="lineLowerLeft">
+            <color>8B6C32FF</color>
+        </image>
+        <image name="lineUpperRight">
+            <color>D9B86CFF</color>
+        </image>
+        <image name="lineLowerRight">
+            <color>8B6C32FF</color>
+        </image>
+        <image name="lineGradientLeft">
+            <color>090704FF</color>
+        </image>
+        <image name="lineGradientRight">
+            <color>090704FF</color>
+        </image>
+
+        <text name="gameCounter">
+            <color>D9B86CFF</color>
+        </text>
+        <clock name="clock">
+            <color>D9B86CFF</color>
+        </clock>
+        <systemstatus name="systemStatus">
+            <color>D9B86CFF</color>
+        </systemstatus>
+        <helpsystem name="help">
+            <textColor>F4E4B2FF</textColor>
+            <iconColor>D9B86CFF</iconColor>
+        </helpsystem>
+        <image name="helpsystemPanel">
+            <color>080604E8</color>
+        </image>
+    </view>
+
+    <view name="gamelist">
+        <image name="polishedBackground">
+            <pos>0 0</pos>
+            <size>1 1</size>
+            <origin>0 0</origin>
+            <path>./rp6-assets/background.svg</path>
+            <zIndex>1</zIndex>
+        </image>
+
+        <image name="selectedGameScreen">
+            <pos>0.5 0.282</pos>
+            <cropSize>0.56 0.315</cropSize>
+            <cropPos>0.5 0.5</cropPos>
+            <origin>0.5 0.5</origin>
+            <imageType>screenshot, miximage</imageType>
+            <interpolation>linear</interpolation>
+            <saturation>1</saturation>
+            <brightness>0</brightness>
+            <opacity>1</opacity>
+            <scrollFadeIn>true</scrollFadeIn>
+            <zIndex>15</zIndex>
+        </image>
+
+        <image name="selectedGameFrame">
+            <pos>0.5 0.282</pos>
+            <size>0.585 0.345</size>
+            <origin>0.5 0.5</origin>
+            <path>./rp6-assets/screen-frame.svg</path>
+            <zIndex>16</zIndex>
+        </image>
+
+        <image name="gridPanel">
+            <pos>0.018 0.525</pos>
+            <size>0.964 0.42</size>
+            <origin>0 0</origin>
+            <path>${pixelImage}</path>
+            <tile>true</tile>
+            <color>090704A8</color>
+            <zIndex>10</zIndex>
+        </image>
+
+        <text name="collectionName">
+            <pos>0.03 0.021</pos>
+            <size>0.62 0.028</size>
+            <text>${system.fullName}</text>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.022</fontSize>
+            <color>D9B86CFF</color>
+            <letterCase>uppercase</letterCase>
+            <zIndex>50</zIndex>
+        </text>
+
+        <text name="gameName">
+            <pos>0.03 0.052</pos>
+            <size>0.66 0.055</size>
+            <metadata>name</metadata>
+            <fontPath>${primaryFont}</fontPath>
+            <fontSize>0.043</fontSize>
+            <color>FFFFFFFF</color>
+            <horizontalAlignment>left</horizontalAlignment>
+            <verticalAlignment>center</verticalAlignment>
+            <container>true</container>
+            <containerType>horizontal</containerType>
+            <containerScrollSpeed>0.65</containerScrollSpeed>
+            <containerStartDelay>2.5</containerStartDelay>
+            <containerScrollGap>0.8</containerScrollGap>
+            <zIndex>50</zIndex>
+        </text>
+
+        <image name="leftPageButton">
+            <visible>false</visible>
+            <pos>0.79 0.035</pos>
+            <size>0.052 0.052</size>
+            <path>./rp6-assets/l1.svg</path>
+            <zIndex>50</zIndex>
+        </image>
+        <text name="pageHint">
+            <pos>0.77 0.036</pos>
+            <size>0.215 0.052</size>
+            <text>UP/DOWN  ·  JUMP 5</text>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.018</fontSize>
+            <horizontalAlignment>center</horizontalAlignment>
+            <verticalAlignment>center</verticalAlignment>
+            <color>D9B86CFF</color>
+            <zIndex>50</zIndex>
+        </text>
+        <image name="rightPageButton">
+            <visible>false</visible>
+            <pos>0.94 0.035</pos>
+            <size>0.052 0.052</size>
+            <path>./rp6-assets/r1.svg</path>
+            <zIndex>50</zIndex>
+        </image>
+
+        <carousel name="gamelistCarousel">
+            <type>horizontal</type>
+            <pos>0.5 0.55</pos>
+            <size>0.94 0.365</size>
+            <origin>0.5 0</origin>
+            <imageType>cover, screenshot</imageType>
+            <maxItemCount>5</maxItemCount>
+            <itemSize>0.154 0.260</itemSize>
+            <itemScale>1.36</itemScale>
+            <itemLinearScale>-0.055 -0.055</itemLinearScale>
+            <selectedItemMargins>0.012 0.012</selectedItemMargins>
+            <itemStacking>centered</itemStacking>
+            <itemVerticalAlignment>center</itemVerticalAlignment>
+            <itemTransitions>animate</itemTransitions>
+            <unfocusedItemOpacity>0.94</unfocusedItemOpacity>
+            <unfocusedItemSaturation>0.90</unfocusedItemSaturation>
+            <unfocusedItemDimming>0.90</unfocusedItemDimming>
+            <imageFit>contain</imageFit>
+            <imageInterpolation>linear</imageInterpolation>
+            <imageCornerRadius>0.005</imageCornerRadius>
+            <color>00000000</color>
+            <textRelativeScale>0.82</textRelativeScale>
+            <textColor>FFFFFFFF</textColor>
+            <textBackgroundColor>211B12EE</textBackgroundColor>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.027</fontSize>
+            <letterCase>none</letterCase>
+            <lineSpacing>1.15</lineSpacing>
+            <zIndex>30</zIndex>
+        </carousel>
+
+        <image name="centerCardFrame">
+            <pos>0.5 0.7325</pos>
+            <size>0.218 0.355</size>
+            <origin>0.5 0.5</origin>
+            <path>./rp6-assets/selector.svg</path>
+            <zIndex>35</zIndex>
+        </image>
+
+        <badges name="badges">
+            <visible>false</visible>
+        </badges>
+    </view>
+</theme>
