@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RP6 Library Inspector</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">RP6</span>
+        <div>
+          <strong>Library Inspector</strong>
+          <small>read-only workspace</small>
+        </div>
+      </div>
+
+      <nav id="category-nav" aria-label="Library views"></nav>
+
+      <div class="sidebar-footer">
+        <span id="device-dot" class="status-dot"></span>
+        <div>
+          <strong id="device-name">Waiting for snapshot</strong>
+          <small id="snapshot-time">—</small>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="toolbar">
+        <div class="search-wrap">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+          <input id="search" type="search" placeholder="Search name, genre, path, developer…" autocomplete="off">
+          <kbd>/</kbd>
+        </div>
+        <select id="platform-filter" aria-label="Platform filter">
+          <option value="">All platforms</option>
+        </select>
+        <select id="sort-order" aria-label="Sort order">
+          <option value="favorite-name">Favorites, then name</option>
+          <option value="name">Name</option>
+          <option value="platform">Platform</option>
+          <option value="recent">Recently played</option>
+        </select>
+        <button id="refresh" class="primary-button" type="button">
+          <span class="refresh-icon">↻</span> Refresh from device
+        </button>
+      </header>
+
+      <section class="overview" aria-label="Library summary">
+        <div class="overview-heading">
+          <div>
+            <p class="eyebrow">CURRENT VIEW</p>
+            <h1 id="view-title">All games</h1>
+          </div>
+          <div id="result-count" class="result-count">—</div>
+        </div>
+        <div id="metrics" class="metrics"></div>
+      </section>
+
+      <section id="notice" class="notice hidden" role="status"></section>
+      <section id="game-grid" class="game-grid" aria-live="polite"></section>
+      <button id="load-more" class="load-more hidden" type="button">Load more</button>
+      <section id="empty-state" class="empty-state hidden">
+        <div class="empty-glyph">⌁</div>
+        <h2>No matching games</h2>
+        <p>Change the search or choose another library view.</p>
+      </section>
+    </main>
+
+    <aside id="detail-panel" class="detail-panel" aria-label="Game details" aria-hidden="true">
+      <button id="detail-close" class="detail-close" type="button" aria-label="Close details">×</button>
+      <div id="detail-content"></div>
+    </aside>
+  </div>
+
+  <template id="game-card-template">
+    <button class="game-card" type="button">
+      <span class="art-wrap">
+        <img class="game-art" alt="" loading="lazy">
+        <span class="art-placeholder">NO ART</span>
+        <span class="favorite-star" title="Favorite">★</span>
+        <span class="platform-badge"></span>
+      </span>
+      <span class="card-copy">
+        <strong class="game-name"></strong>
+        <span class="game-genre"></span>
+        <span class="category-tags"></span>
+      </span>
+    </button>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

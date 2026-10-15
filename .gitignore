@@ -21,6 +21,10 @@
 __pycache__/
 *.py[cod]
 
+# Local state for the read-only Armada library inspector. The snapshot can
+# contain game filenames and metadata, and cached artwork can be sizeable.
+/tools/library-inspector/.cache/
+
 # Private local feedback, captures and editor state
 /monitor-feedback.md
 /screenshots/

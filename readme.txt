@@ -399,6 +399,23 @@ The completed import backup is
 collection rollback is
 `~/retroid-pocket-backups/esde-collections-20261015-221758+0300`.
 
+Local library inspector
+-----------------------
+A read-only development dashboard for the active Armada library is available
+on the management PC. From this repository, start it with:
+
+    .\tools\library-inspector\start.ps1
+
+It opens a localhost-only browser view of the installed custom collections,
+games, favorites, metadata and artwork. Search and platform filters apply
+locally. Diagnostic views expose uncategorized games, missing gamelist entries,
+missing core metadata or artwork, missing game files, invalid collection
+memberships and XML parse errors. Refresh reads the live ES-DE gamelists,
+collection files and file presence over `pocket6-linux`; it never launches a
+game or writes to Armada. Only visible artwork is transferred and cached.
+Use `-UseCachedSnapshot` when Armada is offline. Local snapshots and artwork
+remain under `tools\library-inspector\.cache` and are excluded from Git.
+
 Epic and GOG remain deferred. For those providers:
 
 * Read-only inventory the locally installed games; do not collect account
