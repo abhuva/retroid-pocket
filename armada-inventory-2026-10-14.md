@@ -482,6 +482,23 @@ appeared after about 40 seconds and the game after another one to two minutes.
 Rollbacks are `esde-steam-import-20261015-221749+0300` and
 `esde-collections-20261015-221758+0300`.
 
+On 2026-10-16, two additional USA/NTSC PlayStation 2 images passed full ISO
+integrity checks and internal `SYSTEM.CNF` identification before import. A
+third inbox image was byte-for-byte identical to the installed copy and was
+not transferred twice. The USB synchronizer reused 57.61 GiB, transferred the
+two new files (7.70 GiB) in atomic cable-only SFTP batches without retry, and
+then verified all 454 Windows-source files / 70,134,952,583 bytes by relative
+path, size, and SHA-256. Twelve Steam launchers plus four PSP support/save files
+were preserved as intentional device-managed destination-only files. English
+metadata, USA cover art, gameplay screenshots, and clear logos were installed
+with `import-ps2-spider-man-batch.py`; its rollback is
+`esde-ps2-spider-man-20261016-030225+0300`. The regenerated collections contain
+217 logical entries and 443 memberships; rollback is
+`esde-collections-20261016-030244+0300`. All 11 gamelists parsed before and
+after the change, the PS2 gamelist contains seven entries, and ES-DE restarted
+successfully. Launch/gameplay/controller verification of the two additions is
+still pending.
+
 Later that day the user-scoped ES-DE autostart preflight was changed to launch
 `/usr/bin/steam -silent` asynchronously before ES-DE. The deployed session
 showed the warmed Steam client and ES-DE active together, while the ES-DE window

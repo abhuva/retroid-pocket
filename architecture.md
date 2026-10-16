@@ -147,9 +147,11 @@ service observed in one must not be assumed available in the other.
   renderer at 1920x1080/120 Hz, detected both playback devices, and parsed the
   custom mappings. Representative Game Boy, Game Boy Color, NES, SNES, Mega
   Drive, GBA, N64, PlayStation, PSP, and PS2 workflows subsequently passed.
-  On 2026-10-15 the expanded 452-file curated ROM tree was synchronized over
-  USB NCM/SFTP and every path, size, and SHA-256 matched the source. This did
-  not add a broader BIOS collection.
+  On 2026-10-16 the expanded 454-file / 70,134,952,583-byte curated ROM tree
+  was synchronized over USB NCM/SFTP and every source path, size, and SHA-256
+  matched Armada. This did not add a broader BIOS collection. Twelve Steam
+  launchers and four PSP support/save files remain intentional device-managed
+  destination-only files.
 - Armada has no automatic MTP or ADB interface, but its dual-role USB
   controller and ConfigFS gadget support can expose a runtime-only NCM network.
   The tracked `rp6-usb-transfer.sh` helper binds `a600000.usb`, assigns Armada
@@ -157,6 +159,12 @@ service observed in one must not be assumed available in the other.
   Windows enumerated `UsbNcm Host Device`; TCP/22, key-based SSH, and a
   checksum-matched SCP transfer were verified over the cable. The helper does
   not persist across reboot, route traffic, or share Wi-Fi.
+  A desktop launcher gives controller/touch users a graphical `pkexec` prompt
+  and enables or restarts the gadget. On 2026-10-16 repeated cold SSH connects
+  occasionally timed out even though NCM stayed up and ping remained healthy;
+  keeping an ICMP heartbeat active stabilized the import session. The ensuing
+  7.70 GiB SFTP upload completed with no retry. This is an observed workaround,
+  not a confirmed root-cause fix.
   The Windows-side `sync-roms-over-usb.ps1` helper performs content-aware,
   resumable SFTP batches and full SHA-256 verification. Uploads use a marked
   temporary path followed by an atomic rename so a USB re-enumeration cannot
@@ -400,19 +408,19 @@ Only `~/.local/share/applications/armada-es-de.desktop` selects between them;
 Custom membership files live under
 `~/ES-DE/collections/custom-*.cfg`, and
 `scripts/armada/configure-esde-collections.py` reproducibly creates 21
-overlapping franchise and genre collections. The final 2026-10-15 result
-contains 215 visible logical launch entries and 437 memberships. Support
+overlapping franchise and genre collections. After the 2026-10-16 PS2 import,
+there are 217 visible logical launch entries and 443 memberships. Support
 tracks/descriptors behind PlayStation launch entries are not counted
-separately. Counts are GTA Games 6, Zelda 5, Gargoyles Quest 3, Action 72,
-Action RPG 39, Adventure 50, RPG 66, Tactical RPG 3, Strategy 9, Shooter 32,
-Shoot 'em Up 16, Platformer 64, Beat 'em Up 7, Fighting 2, Racing 12, Sports 6,
+separately. Counts are GTA Games 6, Zelda 5, Gargoyles Quest 3, Action 74,
+Action RPG 39, Adventure 52, RPG 66, Tactical RPG 3, Strategy 9, Shooter 32,
+Shoot 'em Up 16, Platformer 66, Beat 'em Up 7, Fighting 2, Racing 12, Sports 6,
 Pinball 8, Puzzle 24, Rhythm 3, Simulation 6, and Party & Casual 4. The expanded
 library's no-metadata scrape succeeded for 29 of 34 entries. Cave Story and
 OpenTyrian were the only skipped logical games and use manual metadata plus
 artwork extracted from their own PSP EBOOT files. Dustline, its Engine Lab,
-and SNES Prince of Persia retain verified manual metadata. All 215 logical
-entries have descriptions and genres. Before the Steam additions, 194 had
-ratings and ES-DE had 842 media files totaling 350,610,509 bytes.
+and SNES Prince of Persia retain verified manual metadata. All 217 logical
+entries have descriptions and genres, 206 have ratings, and ES-DE has 872
+media files totaling 360,110,108 bytes.
 
 The Steam source system is loaded internally but remains absent from the home
 carousel under `CollectionOnlySystemView`. Twelve installed games are

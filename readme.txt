@@ -144,11 +144,11 @@ The Linux emulation trial is now installed in the Armada user's home:
 * RetroArch 1.22.2 as a user Flatpak, with the missing ARM64 core-download URL
   configured, the Gambatte core installed, and access to the Armada
   home/removable media.
-* The complete curated ROM set was synchronized over the direct USB link on
-  2026-10-15: 452 files / 61,861,884,551 bytes across Game Boy, Game Boy Color,
+* The current curated ROM set was synchronized over the direct USB link on
+  2026-10-16: 454 files / 70,134,952,583 bytes across Game Boy, Game Boy Color,
   NES, SNES, Mega Drive, GBA, N64, PlayStation, PSP, and PS2. Every destination
-  path, size, and SHA-256 matched the Windows source. The existing test files
-  were reused rather than recopied.
+  source path, size, and SHA-256 matched Armada. Device-managed Steam launchers
+  and PSP support/save files remain intentional destination-only files.
 
 ES-DE completed startup using the Adreno 740 at 1920x1080/120 Hz, detected both
 playback devices, and loaded the Armada mappings. A Game Boy title now launches
@@ -209,6 +209,14 @@ The gadget disappears on reboot, or remove it immediately with:
 
     pkexec ~/retroid-pocket-tools/rp6-usb-transfer.sh disable
 
+The Armada desktop also has an **Enable or Restart USB Cable Transfer** icon.
+It opens the graphical administrator-password prompt and reports success or
+failure without requiring keyboard input. During the 2026-10-16 PS2 import,
+Windows occasionally timed out the first SSH connection while the NCM adapter
+and ICMP path remained healthy. A continuous ping to `169.254.77.1` kept the
+link active; the 7.70 GiB upload then completed without an SFTP retry. Treat
+that as an observed session workaround, not a diagnosed permanent fix.
+
 The tracked helper and further recovery notes are in scripts\armada.
 
 The complete ROM migration used the same cable link. Vice City's former test
@@ -249,8 +257,8 @@ home carousel. The normal desktop launcher now selects the tested custom
 AppImage. The official ES-DE AppImage remains installed as an immediate
 rollback.
 
-All 215 logical games are classified into one or more useful collections, with
-437 memberships across GTA Games, Zelda, Gargoyles Quest, Action, Action RPG,
+All 217 logical games are classified into one or more useful collections, with
+443 memberships across GTA Games, Zelda, Gargoyles Quest, Action, Action RPG,
 Adventure, RPG, Tactical RPG, Strategy, Shooter, Shoot 'em Up, Platformer,
 Beat 'em Up, Fighting, Racing, Sports, Pinball, Puzzle, Rhythm, Simulation,
 and Party & Casual.
@@ -356,7 +364,7 @@ wrapper now launches `steam -silent` asynchronously just before ES-DE, so Steam
 warms in the background without opening its normal library window. It remains
 running for faster launches and should leave ES-DE visible when a game exits.
 If Steam credentials ever need attention, Steam may still show its login UI.
-The imported library contains 215 logical entries and 437 overlapping
+The imported library contains 217 logical entries and 443 overlapping
 collection memberships.
 
 Steam launches are intentionally foreground from ES-DE's perspective. The
@@ -445,7 +453,7 @@ in docs\adr\ADR-001-retroid-specific-game-frontend.md.
 Local ROM-library staging
 -------------------------
 The copied library is now organized under ROMs using ES-DE's conventional
-lowercase system folders. It contains 452 files (57.61 GiB) across Game Boy,
+lowercase system folders. It contains 454 files (65.32 GiB) across Game Boy,
 Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, Mega Drive/Genesis,
 PlayStation, PSP, and PlayStation 2. No exact duplicate files were found. Three
 PlayStation descriptor anomalies were repaired with the original files retained

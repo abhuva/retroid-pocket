@@ -9,7 +9,7 @@ config_name=c.1
 device_address=169.254.77.1/16
 
 usage() {
-    echo "Usage: $0 {status|enable|disable}" >&2
+    echo "Usage: $0 {status|enable|restart|disable}" >&2
     exit 2
 }
 
@@ -156,12 +156,18 @@ enable() {
     echo "Connect from Windows with: ssh armada@169.254.77.1"
 }
 
+restart() {
+    disable
+    sleep 1
+    enable
+}
+
 action=${1:-}
 case ${action} in
     status)
         status
         ;;
-    enable|disable)
+    enable|restart|disable)
         if ((EUID != 0)); then
             echo "${action} requires root; use sudo or pkexec." >&2
             exit 1

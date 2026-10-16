@@ -12,6 +12,7 @@ a directly connected Windows 10/11 PC:
 ```text
 bash ./rp6-usb-transfer.sh status
 sudo bash ./rp6-usb-transfer.sh enable
+sudo bash ./rp6-usb-transfer.sh restart
 sudo bash ./rp6-usb-transfer.sh disable
 ```
 
@@ -38,6 +39,13 @@ The gadget is not persistent and disappears on reboot. `disable` removes only
 the exact `rp6-transfer` ConfigFS gadget, its runtime address, and its transient
 firewall assignment. It refuses to displace a different active USB gadget and
 rolls back its own partially created gadget if enabling fails.
+
+For controller/touch use on the device, copy `rp6-usb-transfer.desktop` to the
+Armada desktop and keep `rp6-usb-transfer-launcher.sh` beside the helper under
+`~/retroid-pocket-tools`. The **Enable or Restart USB Cable Transfer** icon
+opens the normal graphical administrator-password prompt, enables the
+runtime-only gadget when absent, restarts it when already active, and reports
+the result in a dialog.
 
 `sync-roms-over-usb.ps1` is the Windows-side content-aware ROM synchronizer.
 It hashes both trees, reuses identical files even when an earlier test used a
@@ -214,6 +222,28 @@ PPSSPP is given a core-specific Vulkan override after its first OpenGL launch
 rendered only black on the Pocket 6 Wayland/Adreno desktop. The script preserves
 pre-change PPSSPP option/override files with the suffix
 `.before-rp6-vulkan-trial`. Other cores keep the global RetroArch video driver.
+
+### 2026-10-16 PS2 Spider-Man batch
+
+`import-ps2-spider-man-batch.py` manages the verified metadata and media for
+the two PS2 additions imported on 2026-10-16. Stage the tracked set of covers,
+screenshots, and clear logos under
+`~/retroid-pocket-tools/ps2-spider-man-media`, exit ES-DE, and run:
+
+```text
+python3 ./import-ps2-spider-man-batch.py status
+python3 ./import-ps2-spider-man-batch.py apply
+python3 ./import-ps2-spider-man-batch.py rollback ~/retroid-pocket-backups/esde-ps2-spider-man-TIMESTAMP
+```
+
+`apply` requires both validated disc images, backs up the PS2 gamelist and all
+affected media destinations, writes the gamelist atomically, and protects the
+manual records from future multi-scrapes. It does not manage or copy ROMs.
+Disc identity and USA release metadata were checked against the internal
+`SYSTEM.CNF` records and the GameFAQs release pages. Covers and gameplay images
+come from Libretro's PlayStation 2 thumbnail archive; clear logos come from the
+LaunchBox Games Database. The downloaded media is staged locally and on Armada,
+not committed to this repository.
 
 ## Custom ES-DE collections
 

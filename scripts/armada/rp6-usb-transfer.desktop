@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Enable or Restart USB Cable Transfer
+Comment=Enable or reset the direct USB link to the management PC
+Icon=drive-removable-media-usb
+Exec=/var/home/armada/retroid-pocket-tools/rp6-usb-transfer-launcher.sh
+Terminal=false
+StartupNotify=true
+Categories=System;
