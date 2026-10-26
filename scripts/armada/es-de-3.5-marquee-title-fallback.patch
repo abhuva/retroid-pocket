@@ -1,0 +1,44 @@
+diff --git a/es-app/src/views/GamelistView.cpp b/es-app/src/views/GamelistView.cpp
+index 778465f9..adc8f252 100644
+--- a/es-app/src/views/GamelistView.cpp
++++ b/es-app/src/views/GamelistView.cpp
+@@ -17,6 +17,7 @@ GamelistView::GamelistView(FileData* root)
+     : GamelistBase {root}
+     , mRenderer {Renderer::getInstance()}
+     , mStaticVideoAudio {false}
++    , mGameNameFallback {nullptr}
+     , mTriggerEvent {false}
+     , mTriggeredEventFastScroll {false}
+ {
+@@ -329,6 +330,8 @@ void GamelistView::onThemeChanged(const std::shared_ptr<ThemeData>& theme)
+                     mTextComponents.push_back(std::make_unique<TextComponent>());
+                     mTextComponents.back()->setDefaultZIndex(40.0f);
+                     mTextComponents.back()->applyTheme(theme, "gamelist", element.first, ALL);
++                    if (element.first == "gameNameFallback")
++                        mGameNameFallback = mTextComponents.back().get();
+                     const std::string& metadata {mTextComponents.back()->getThemeMetadata()};
+                     if (metadata != "" && metadata != "systemName" &&
+                         metadata != "systemFullname" && metadata != "sourceSystemName" &&
+@@ -765,6 +768,10 @@ void GamelistView::updateView(const CursorState& state)
+         }
+     }
+ 
++    // A theme may provide this named text element as a fallback for missing title/logo art.
++    if (mGameNameFallback != nullptr)
++        mGameNameFallback->setVisible(file != nullptr && file->getMarqueePath().empty());
++
+     bool fadingOut {false};
+     if (file == nullptr) {
+         if (mVideoPlaying) {
+diff --git a/es-app/src/views/GamelistView.h b/es-app/src/views/GamelistView.h
+index d9e39d5b..00434696 100644
+--- a/es-app/src/views/GamelistView.h
++++ b/es-app/src/views/GamelistView.h
+@@ -101,6 +101,7 @@ private:
+ 
+     Renderer* mRenderer;
+     bool mStaticVideoAudio;
++    TextComponent* mGameNameFallback;
+     bool mTriggerEvent;
+     bool mTriggeredEventFastScroll;
+ 

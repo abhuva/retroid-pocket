@@ -1,0 +1,35 @@
+diff --git a/es-app/src/CollectionSystemsManager.cpp b/es-app/src/CollectionSystemsManager.cpp
+index 2ce88c4..f9ce7a1 100644
+--- a/es-app/src/CollectionSystemsManager.cpp
++++ b/es-app/src/CollectionSystemsManager.cpp
+@@ -285,6 +285,30 @@ void CollectionSystemsManager::updateSystemsList()
+     // Add auto enabled collections.
+     addEnabledCollectionsToDisplayedSystems(&mAutoCollectionSystemsData);
+ 
++    // In collection-only mode, keep the two automatic collections first and
++    // preserve the explicit custom collection order from the setting. The
++    // collection maps are alphabetically sorted, so insertion order alone
++    // cannot represent the owner's chosen carousel order.
++    if (Settings::getInstance()->getBool("CollectionOnlySystemView") &&
++        mHasEnabledCustomCollection) {
++        std::vector<std::string> configuredOrder {"favorites", "recent"};
++        std::vector<std::string> customOrder {Utils::String::delimitedStringToVector(
++            Settings::getInstance()->getString("CollectionSystemsCustom"), ",", true)};
++        configuredOrder.insert(configuredOrder.cend(), customOrder.cbegin(), customOrder.cend());
++
++        const auto rank {[&configuredOrder](const SystemData* system) {
++            const auto position {
++                std::find(configuredOrder.cbegin(), configuredOrder.cend(), system->getName())};
++            return position == configuredOrder.cend()
++                       ? configuredOrder.size()
++                       : static_cast<size_t>(std::distance(configuredOrder.cbegin(), position));
++        }};
++        std::stable_sort(SystemData::sSystemVector.begin(), SystemData::sSystemVector.end(),
++                         [&rank](const SystemData* first, const SystemData* second) {
++                             return rank(first) < rank(second);
++                         });
++    }
++
+     if (mApplicationStartup)
+         return;
+ 

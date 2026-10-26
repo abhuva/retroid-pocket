@@ -1,0 +1,604 @@
+diff --git a/es-app/src/main.cpp b/es-app/src/main.cpp
+index c7ed13a..8287ef0 100644
+--- a/es-app/src/main.cpp
++++ b/es-app/src/main.cpp
+@@ -57,6 +57,7 @@
+ #endif
+ 
+ #include <FreeImage.h>
++#include <cmath>
+ #include <fstream>
+ #include <iostream>
+ #include <time.h>
+@@ -81,6 +82,183 @@ namespace
+     bool settingsNeedSaving {false};
+     bool portableMode {false};
+ 
++#if defined(__linux__) && !defined(__ANDROID__)
++    enum class CarouselTouchView { NONE, SYSTEM, GAMELIST };
++
++    struct CarouselTouchGesture {
++        SDL_FingerID fingerId {0};
++        float startX {0.0f};
++        float startY {0.0f};
++        float currentX {0.0f};
++        float currentY {0.0f};
++        Uint32 startTime {0};
++        bool active {false};
++        bool dragging {false};
++        bool cancelled {false};
++        CarouselTouchView view {CarouselTouchView::NONE};
++    };
++
++    CarouselTouchGesture carouselTouchGesture {};
++
++    CarouselTouchView activeCarouselTouchView()
++    {
++        ViewController* viewController {ViewController::getInstance()};
++
++        if (window == nullptr || window->peekGui() != viewController ||
++            viewController->isCameraMoving()) {
++            return CarouselTouchView::NONE;
++        }
++
++        if (viewController->getState().viewing == ViewController::ViewMode::SYSTEM_SELECT)
++            return CarouselTouchView::SYSTEM;
++
++        if (viewController->getState().viewing != ViewController::ViewMode::GAMELIST)
++            return CarouselTouchView::NONE;
++
++        SystemData* system {viewController->getState().getSystem()};
++        return system != nullptr && system->isCollection() ? CarouselTouchView::GAMELIST :
++                                                             CarouselTouchView::NONE;
++    }
++
++    void queueKeyboardTap(const SDL_Keycode key)
++    {
++        SDL_Event keyDown {};
++        keyDown.type = SDL_KEYDOWN;
++        keyDown.key.state = SDL_PRESSED;
++        keyDown.key.keysym.scancode = SDL_GetScancodeFromKey(key);
++        keyDown.key.keysym.sym = key;
++
++        SDL_Event keyUp {keyDown};
++        keyUp.type = SDL_KEYUP;
++        keyUp.key.state = SDL_RELEASED;
++
++        SDL_PushEvent(&keyDown);
++        SDL_PushEvent(&keyUp);
++    }
++
++    void processCarouselTouch(const SDL_Event& touchEvent)
++    {
++        ViewController* viewController {ViewController::getInstance()};
++
++        if (touchEvent.type != SDL_FINGERDOWN && touchEvent.type != SDL_FINGERMOTION &&
++            touchEvent.type != SDL_FINGERUP) {
++            const bool controllerAxisInput {
++                touchEvent.type == SDL_CONTROLLERAXISMOTION &&
++                std::abs(static_cast<int>(touchEvent.caxis.value)) > 16000};
++            if (carouselTouchGesture.dragging &&
++                (touchEvent.type == SDL_KEYDOWN || controllerAxisInput ||
++                 touchEvent.type == SDL_CONTROLLERBUTTONDOWN ||
++                 touchEvent.type == SDL_CONTROLLERDEVICEADDED ||
++                 touchEvent.type == SDL_CONTROLLERDEVICEREMOVED ||
++                 touchEvent.type == SDL_QUIT)) {
++                viewController->cancelCarouselTouchDrag();
++                carouselTouchGesture.active = false;
++                carouselTouchGesture.dragging = false;
++                carouselTouchGesture.view = CarouselTouchView::NONE;
++            }
++            return;
++        }
++
++        const CarouselTouchView activeView {activeCarouselTouchView()};
++        if (activeView == CarouselTouchView::NONE ||
++            (carouselTouchGesture.active && activeView != carouselTouchGesture.view)) {
++            if (carouselTouchGesture.dragging)
++                viewController->cancelCarouselTouchDrag();
++            carouselTouchGesture.active = false;
++            carouselTouchGesture.dragging = false;
++            carouselTouchGesture.view = CarouselTouchView::NONE;
++            return;
++        }
++
++        if (touchEvent.type == SDL_FINGERDOWN) {
++            // Ignore additional fingers until the active gesture has ended.
++            if (carouselTouchGesture.active)
++                return;
++
++            // Limit gestures to the visible carousel: the home carousel is centered, while the
++            // game carousel occupies the lower portion of the RP6 stage theme.
++            const bool insideCarousel {
++                activeView == CarouselTouchView::SYSTEM ?
++                    (touchEvent.tfinger.y >= 0.18f && touchEvent.tfinger.y <= 0.82f) :
++                    (touchEvent.tfinger.y >= 0.52f && touchEvent.tfinger.y <= 0.98f)};
++            if (!insideCarousel)
++                return;
++
++            carouselTouchGesture.fingerId = touchEvent.tfinger.fingerId;
++            carouselTouchGesture.startX = touchEvent.tfinger.x;
++            carouselTouchGesture.startY = touchEvent.tfinger.y;
++            carouselTouchGesture.currentX = touchEvent.tfinger.x;
++            carouselTouchGesture.currentY = touchEvent.tfinger.y;
++            carouselTouchGesture.startTime = touchEvent.tfinger.timestamp;
++            carouselTouchGesture.active = true;
++            carouselTouchGesture.dragging = false;
++            carouselTouchGesture.cancelled = false;
++            carouselTouchGesture.view = activeView;
++            return;
++        }
++
++        if (!carouselTouchGesture.active ||
++            touchEvent.tfinger.fingerId != carouselTouchGesture.fingerId) {
++            return;
++        }
++
++        carouselTouchGesture.currentX = touchEvent.tfinger.x;
++        carouselTouchGesture.currentY = touchEvent.tfinger.y;
++
++        const float deltaX {carouselTouchGesture.currentX - carouselTouchGesture.startX};
++        const float deltaY {carouselTouchGesture.currentY - carouselTouchGesture.startY};
++
++        if (touchEvent.type == SDL_FINGERMOTION) {
++            if (!carouselTouchGesture.dragging && !carouselTouchGesture.cancelled &&
++                (std::abs(deltaX) >= 0.012f || std::abs(deltaY) >= 0.012f)) {
++                if (std::abs(deltaX) > std::abs(deltaY) * 1.25f) {
++                    carouselTouchGesture.dragging = viewController->beginCarouselTouchDrag(
++                        carouselTouchGesture.startX, carouselTouchGesture.startTime);
++                    carouselTouchGesture.cancelled = !carouselTouchGesture.dragging;
++                }
++                else if (std::abs(deltaY) > std::abs(deltaX) * 1.1f) {
++                    carouselTouchGesture.cancelled = true;
++                }
++            }
++
++            if (carouselTouchGesture.dragging)
++                viewController->updateCarouselTouchDrag(carouselTouchGesture.currentX,
++                                                         touchEvent.tfinger.timestamp);
++            return;
++        }
++
++        const Uint32 elapsed {touchEvent.tfinger.timestamp - carouselTouchGesture.startTime};
++        const bool homeCarousel {carouselTouchGesture.view == CarouselTouchView::SYSTEM};
++        const float centerMinX {homeCarousel ? 0.34f : 0.40f};
++        const float centerMaxX {homeCarousel ? 0.66f : 0.60f};
++        const float centerMinY {homeCarousel ? 0.18f : 0.58f};
++        const float centerMaxY {homeCarousel ? 0.82f : 0.94f};
++        const bool startedOnCenterItem {
++            carouselTouchGesture.startX >= centerMinX &&
++            carouselTouchGesture.startX <= centerMaxX &&
++            carouselTouchGesture.startY >= centerMinY &&
++            carouselTouchGesture.startY <= centerMaxY};
++        const bool endedOnCenterItem {
++            carouselTouchGesture.currentX >= centerMinX &&
++            carouselTouchGesture.currentX <= centerMaxX &&
++            carouselTouchGesture.currentY >= centerMinY &&
++            carouselTouchGesture.currentY <= centerMaxY};
++        if (carouselTouchGesture.dragging) {
++            viewController->endCarouselTouchDrag(carouselTouchGesture.currentX,
++                                                  touchEvent.tfinger.timestamp);
++        }
++        else if (!carouselTouchGesture.cancelled && startedOnCenterItem && endedOnCenterItem &&
++                 elapsed <= 500 &&
++                 std::abs(deltaX) <= 0.02f && std::abs(deltaY) <= 0.02f) {
++            queueKeyboardTap(SDLK_RETURN);
++        }
++
++        carouselTouchGesture.active = false;
++        carouselTouchGesture.dragging = false;
++        carouselTouchGesture.view = CarouselTouchView::NONE;
++    }
++#endif
++
+     enum loadSystemsReturnCode {
+         LOADING_OK,
+         INVALID_FILE,
+@@ -538,6 +716,12 @@ void applicationLoop()
+                     ViewController::getInstance()->resetViewVideosTimer();
+                 }
+ #endif
++#if defined(__linux__) && !defined(__ANDROID__)
++                // Cancel a live carousel drag before ordinary controller or keyboard input is
++                // dispatched. Finger events themselves are ignored by the Linux InputManager.
++                processCarouselTouch(event);
++#endif
++
+                 InputManager::getInstance().parseEvent(event);
+ 
+                 if (event.type == SDL_QUIT)
+diff --git a/es-app/src/views/GamelistBase.h b/es-app/src/views/GamelistBase.h
+index 863988e..b63f2c4 100644
+--- a/es-app/src/views/GamelistBase.h
++++ b/es-app/src/views/GamelistBase.h
+@@ -27,6 +27,7 @@
+ #include "components/primary/GridComponent.h"
+ #include "components/primary/TextListComponent.h"
+ 
++#include <cstdint>
+ #include <stack>
+ 
+ class GamelistBase : public GuiComponent
+@@ -70,6 +71,24 @@ public:
+ 
+     void stopListScrolling() override { mPrimary->stopScrolling(); }
+ 
++    bool beginTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->beginTouchDrag(normalizedX, timestamp);
++    }
++    bool updateTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->updateTouchDrag(normalizedX, timestamp);
++    }
++    bool endTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->endTouchDrag(normalizedX, timestamp);
++    }
++    void cancelTouchDrag()
++    {
++        if (mPrimary != nullptr)
++            mPrimary->cancelTouchDrag();
++    }
++
+ protected:
+     GamelistBase(FileData* root);
+ 
+diff --git a/es-app/src/views/SystemView.h b/es-app/src/views/SystemView.h
+index 153171b..51efead 100644
+--- a/es-app/src/views/SystemView.h
++++ b/es-app/src/views/SystemView.h
+@@ -27,6 +27,7 @@
+ #include "components/primary/TextListComponent.h"
+ #include "resources/Font.h"
+ 
++#include <cstdint>
+ #include <memory>
+ 
+ class SystemData;
+@@ -48,6 +49,23 @@ public:
+     void render(const glm::mat4& parentTrans) override;
+ 
+     bool isScrolling() { return mPrimary->isScrolling(); }
++    bool beginTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->beginTouchDrag(normalizedX, timestamp);
++    }
++    bool updateTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->updateTouchDrag(normalizedX, timestamp);
++    }
++    bool endTouchDrag(float normalizedX, std::uint32_t timestamp)
++    {
++        return mPrimary != nullptr && mPrimary->endTouchDrag(normalizedX, timestamp);
++    }
++    void cancelTouchDrag()
++    {
++        if (mPrimary != nullptr)
++            mPrimary->cancelTouchDrag();
++    }
+     void stopScrolling()
+     {
+         mPrimary->stopScrolling();
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index a02c548..3deec0e 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -1248,6 +1248,71 @@ std::shared_ptr<SystemView> ViewController::getSystemListView()
+     return mSystemListView;
+ }
+ 
++bool ViewController::beginCarouselTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (mCurrentView == nullptr)
++        return false;
++
++    if (mState.viewing == ViewMode::SYSTEM_SELECT) {
++        auto systemView {std::dynamic_pointer_cast<SystemView>(mCurrentView)};
++        return systemView != nullptr && systemView->beginTouchDrag(normalizedX, timestamp);
++    }
++    if (mState.viewing == ViewMode::GAMELIST) {
++        auto gamelist {std::dynamic_pointer_cast<GamelistView>(mCurrentView)};
++        return gamelist != nullptr && gamelist->beginTouchDrag(normalizedX, timestamp);
++    }
++    return false;
++}
++
++bool ViewController::updateCarouselTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (mCurrentView == nullptr)
++        return false;
++
++    if (mState.viewing == ViewMode::SYSTEM_SELECT) {
++        auto systemView {std::dynamic_pointer_cast<SystemView>(mCurrentView)};
++        return systemView != nullptr && systemView->updateTouchDrag(normalizedX, timestamp);
++    }
++    if (mState.viewing == ViewMode::GAMELIST) {
++        auto gamelist {std::dynamic_pointer_cast<GamelistView>(mCurrentView)};
++        return gamelist != nullptr && gamelist->updateTouchDrag(normalizedX, timestamp);
++    }
++    return false;
++}
++
++bool ViewController::endCarouselTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (mCurrentView == nullptr)
++        return false;
++
++    if (mState.viewing == ViewMode::SYSTEM_SELECT) {
++        auto systemView {std::dynamic_pointer_cast<SystemView>(mCurrentView)};
++        return systemView != nullptr && systemView->endTouchDrag(normalizedX, timestamp);
++    }
++    if (mState.viewing == ViewMode::GAMELIST) {
++        auto gamelist {std::dynamic_pointer_cast<GamelistView>(mCurrentView)};
++        return gamelist != nullptr && gamelist->endTouchDrag(normalizedX, timestamp);
++    }
++    return false;
++}
++
++void ViewController::cancelCarouselTouchDrag()
++{
++    if (mCurrentView == nullptr)
++        return;
++
++    if (mState.viewing == ViewMode::SYSTEM_SELECT) {
++        auto systemView {std::dynamic_pointer_cast<SystemView>(mCurrentView)};
++        if (systemView != nullptr)
++            systemView->cancelTouchDrag();
++    }
++    else if (mState.viewing == ViewMode::GAMELIST) {
++        auto gamelist {std::dynamic_pointer_cast<GamelistView>(mCurrentView)};
++        if (gamelist != nullptr)
++            gamelist->cancelTouchDrag();
++    }
++}
++
+ bool ViewController::input(InputConfig* config, Input input)
+ {
+     // If using the %RUNINBACKGROUND% variable in a launch command or if enabling the
+diff --git a/es-app/src/views/ViewController.h b/es-app/src/views/ViewController.h
+index 2694a48..0e265c7 100644
+--- a/es-app/src/views/ViewController.h
++++ b/es-app/src/views/ViewController.h
+@@ -20,6 +20,7 @@
+ #include "renderers/Renderer.h"
+ #include "utils/StringUtil.h"
+ 
++#include <cstdint>
+ #include <vector>
+ 
+ class GamelistView;
+@@ -72,6 +73,10 @@ public:
+     void goToStart(bool playTransition);
+     void ReloadAndGoToStart();
+     void openGlobalSearch();
++    bool beginCarouselTouchDrag(float normalizedX, std::uint32_t timestamp);
++    bool updateCarouselTouchDrag(float normalizedX, std::uint32_t timestamp);
++    bool endCarouselTouchDrag(float normalizedX, std::uint32_t timestamp);
++    void cancelCarouselTouchDrag();
+ 
+     // Functions to make the GUI behave properly.
+     bool isCameraMoving();
+diff --git a/es-core/src/components/primary/CarouselComponent.h b/es-core/src/components/primary/CarouselComponent.h
+index af7e280..8d926a3 100644
+--- a/es-core/src/components/primary/CarouselComponent.h
++++ b/es-core/src/components/primary/CarouselComponent.h
+@@ -94,6 +94,10 @@ public:
+     bool input(InputConfig* config, Input input) override;
+     void update(int deltaTime) override;
+     void render(const glm::mat4& parentTrans) override;
++    bool beginTouchDrag(float normalizedX, std::uint32_t timestamp) override;
++    bool updateTouchDrag(float normalizedX, std::uint32_t timestamp) override;
++    bool endTouchDrag(float normalizedX, std::uint32_t timestamp) override;
++    void cancelTouchDrag() override;
+     void applyTheme(const std::shared_ptr<ThemeData>& theme,
+                     const std::string& view,
+                     const std::string& element,
+@@ -144,6 +148,13 @@ private:
+ 
+     float mEntryCamOffset;
+     float mEntryCamTarget;
++    float mTouchStartX;
++    float mTouchStartPosition;
++    float mTouchPosition;
++    float mTouchLastPosition;
++    float mTouchVelocity;
++    std::uint32_t mTouchLastTime;
++    bool mTouchDragging;
+     int mPreviousScrollVelocity;
+     bool mPositiveDirection;
+     bool mTriggerJump;
+@@ -229,6 +240,13 @@ CarouselComponent<T>::CarouselComponent()
+     , mRenderer {Renderer::getInstance()}
+     , mEntryCamOffset {0.0f}
+     , mEntryCamTarget {0.0f}
++    , mTouchStartX {0.0f}
++    , mTouchStartPosition {0.0f}
++    , mTouchPosition {0.0f}
++    , mTouchLastPosition {0.0f}
++    , mTouchVelocity {0.0f}
++    , mTouchLastTime {0}
++    , mTouchDragging {false}
+     , mPreviousScrollVelocity {0}
+     , mPositiveDirection {false}
+     , mTriggerJump {false}
+@@ -714,6 +732,154 @@ template <typename T> void CarouselComponent<T>::update(int deltaTime)
+     GuiComponent::update(deltaTime);
+ }
+ 
++template <typename T>
++bool CarouselComponent<T>::beginTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (mType != CarouselType::HORIZONTAL || mEntries.size() < 2)
++        return false;
++
++    if (mCancelTransitionsCallback)
++        mCancelTransitionsCallback();
++
++    List::listInput(0);
++    GuiComponent::finishAnimation(0);
++    mPreviousScrollVelocity = 0;
++    mTouchStartX = normalizedX;
++    mTouchStartPosition = mEntryCamOffset;
++    mTouchPosition = mEntryCamOffset;
++    mTouchLastPosition = mEntryCamOffset;
++    mTouchVelocity = 0.0f;
++    mTouchLastTime = timestamp;
++    mTouchDragging = true;
++    return true;
++}
++
++template <typename T>
++bool CarouselComponent<T>::updateTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (!mTouchDragging || mEntries.size() < 2)
++        return false;
++
++    const float itemSpacing {
++        ((mSize.x - (mItemSize.x * mMaxItemCount)) / mMaxItemCount) + mItemSize.x};
++    if (itemSpacing <= 0.0f)
++        return false;
++
++    const float maxTravel {
++        static_cast<float>(std::min(8, static_cast<int>(mEntries.size()) - 1))};
++    float position {mTouchStartPosition -
++                    ((normalizedX - mTouchStartX) * mRenderer->getScreenWidth() / itemSpacing)};
++    position = glm::clamp(position, mTouchStartPosition - maxTravel,
++                          mTouchStartPosition + maxTravel);
++
++    const std::uint32_t elapsed {timestamp - mTouchLastTime};
++    if (elapsed > 0 && elapsed <= 100) {
++        const float velocity {(position - mTouchLastPosition) * 1000.0f /
++                              static_cast<float>(elapsed)};
++        if (mTouchVelocity == 0.0f)
++            mTouchVelocity = velocity;
++        else
++            mTouchVelocity = (mTouchVelocity * 0.6f) + (velocity * 0.4f);
++    }
++
++    mPositiveDirection = position < mTouchPosition;
++    mTouchPosition = position;
++    mTouchLastPosition = position;
++    mTouchLastTime = timestamp;
++
++    const float entryCount {static_cast<float>(mEntries.size())};
++    float wrappedPosition {std::fmod(position, entryCount)};
++    if (wrappedPosition < 0.0f)
++        wrappedPosition += entryCount;
++    mEntryCamOffset = wrappedPosition;
++    mEntryCamTarget = wrappedPosition;
++
++    int cursor {static_cast<int>(std::round(position)) % static_cast<int>(mEntries.size())};
++    if (cursor < 0)
++        cursor += static_cast<int>(mEntries.size());
++
++    if (cursor != mCursor) {
++        mLastCursor = mCursor;
++        if (mEntries.size() > static_cast<size_t>(mLastCursor))
++            mEntries.at(mLastCursor).data.item->resetComponent();
++        mCursor = cursor;
++        onScroll();
++        // Treat each crossed item as a settled selection so the title artwork and preview
++        // follow the finger as well. The carousel itself remains under direct touch control.
++        if (mCursorChangedCallback)
++            mCursorChangedCallback(CursorState::CURSOR_STOPPED);
++    }
++
++    return true;
++}
++
++template <typename T>
++bool CarouselComponent<T>::endTouchDrag(float normalizedX, std::uint32_t timestamp)
++{
++    if (!mTouchDragging)
++        return false;
++
++    if (mEntries.size() < 2) {
++        mTouchDragging = false;
++        return false;
++    }
++
++    // A deliberate pause before lifting should settle without inheriting velocity from an
++    // earlier part of the drag.
++    if (timestamp - mTouchLastTime > 120)
++        mTouchVelocity = 0.0f;
++
++    updateTouchDrag(normalizedX, timestamp);
++    const float travel {mTouchPosition - mTouchStartPosition};
++    const float maxTravel {
++        static_cast<float>(std::min(8, static_cast<int>(mEntries.size()) - 1))};
++    const float momentum {glm::clamp(mTouchVelocity * 0.18f, -3.0f, 3.0f)};
++    float target {std::round(mTouchPosition + momentum)};
++
++    if (target == std::round(mTouchStartPosition) && std::fabs(travel) >= 0.05f)
++        target += travel > 0.0f ? 1.0f : -1.0f;
++
++    target = glm::clamp(target, mTouchStartPosition - maxTravel,
++                        mTouchStartPosition + maxTravel);
++    const int direction {target > mTouchPosition ? 1 : (target < mTouchPosition ? -1 : 0)};
++    int cursor {static_cast<int>(target) % static_cast<int>(mEntries.size())};
++    if (cursor < 0)
++        cursor += static_cast<int>(mEntries.size());
++
++    mTouchDragging = false;
++    mLastCursor = mCursor;
++    mCursor = cursor;
++    mScrollVelocity = direction;
++    onCursorChanged(CursorState::CURSOR_STOPPED);
++    mScrollVelocity = 0;
++    mTouchPosition = target;
++    return true;
++}
++
++template <typename T> void CarouselComponent<T>::cancelTouchDrag()
++{
++    if (!mTouchDragging)
++        return;
++
++    if (mEntries.empty()) {
++        mTouchDragging = false;
++        return;
++    }
++
++    const float target {std::round(mTouchPosition)};
++    const int direction {target > mTouchPosition ? 1 : (target < mTouchPosition ? -1 : 0)};
++    int cursor {static_cast<int>(target) % static_cast<int>(mEntries.size())};
++    if (cursor < 0)
++        cursor += static_cast<int>(mEntries.size());
++
++    mTouchDragging = false;
++    mLastCursor = mCursor;
++    mCursor = cursor;
++    mScrollVelocity = direction;
++    onCursorChanged(CursorState::CURSOR_STOPPED);
++    mScrollVelocity = 0;
++}
++
+ template <typename T> void CarouselComponent<T>::render(const glm::mat4& parentTrans)
+ {
+     const float camOffset {mInstantItemTransitions ? mEntryCamTarget : mEntryCamOffset};
+diff --git a/es-core/src/components/primary/PrimaryComponent.h b/es-core/src/components/primary/PrimaryComponent.h
+index 14b8d88..c7fd922 100644
+--- a/es-core/src/components/primary/PrimaryComponent.h
++++ b/es-core/src/components/primary/PrimaryComponent.h
+@@ -9,6 +9,8 @@
+ #ifndef ES_CORE_COMPONENTS_PRIMARY_PRIMARY_COMPONENT_H
+ #define ES_CORE_COMPONENTS_PRIMARY_PRIMARY_COMPONENT_H
+ 
++#include <cstdint>
++
+ template <typename T> class PrimaryComponent : public virtual GuiComponent
+ {
+ public:
+@@ -54,6 +56,10 @@ public:
+     // Functions used by some primary components.
+     virtual void onDemandTextureLoad() {}
+     virtual void setAlignment(PrimaryAlignment align) {}
++    virtual bool beginTouchDrag(float normalizedX, std::uint32_t timestamp) { return false; }
++    virtual bool updateTouchDrag(float normalizedX, std::uint32_t timestamp) { return false; }
++    virtual bool endTouchDrag(float normalizedX, std::uint32_t timestamp) { return false; }
++    virtual void cancelTouchDrag() {}
+ };
+ 
+ #endif // ES_CORE_COMPONENTS_PRIMARY_PRIMARY_COMPONENT_H
+

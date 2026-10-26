@@ -1,0 +1,44 @@
+diff --git a/es-app/src/CollectionSystemsManager.h b/es-app/src/CollectionSystemsManager.h
+index b14bef4..b655b88 100644
+--- a/es-app/src/CollectionSystemsManager.h
++++ b/es-app/src/CollectionSystemsManager.h
+@@ -22,7 +22,7 @@
+ #ifndef ES_APP_COLLECTION_SYSTEM_MANAGER_H
+ #define ES_APP_COLLECTION_SYSTEM_MANAGER_H
+ 
+-#define LAST_PLAYED_MAX 50
++#define LAST_PLAYED_MAX 20
+ 
+ #include "utils/StringUtil.h"
+ #include "views/ViewController.h"
+diff --git a/es-app/src/SystemData.cpp b/es-app/src/SystemData.cpp
+index c4747c7..31903e6 100644
+--- a/es-app/src/SystemData.cpp
++++ b/es-app/src/SystemData.cpp
+@@ -1763,6 +1763,10 @@ bool SystemData::hasAnyGlobalSearchResults()
+ {
+     return std::any_of(sSystemVector.cbegin(), sSystemVector.cend(), [](const SystemData* system) {
+-        return system->isCustomCollection() && system->hasGlobalSearchResults();
++        const bool visibleCollection {
++            system->isCustomCollection() ||
++            (system->isCollection() &&
++             (system->getName() == "favorites" || system->getName() == "recent"))};
++        return visibleCollection && system->hasGlobalSearchResults();
+     });
+ }
+ 
+@@ -1778,9 +1778,13 @@ bool SystemData::showOnlyCustomCollections()
+ const bool SystemData::isVisibleInSystemView() const
+ {
+     if (!showOnlyCustomCollections())
+         return true;
+ 
+-    return isCustomCollection() && (!hasGlobalSearch() || hasGlobalSearchResults());
++    const bool visibleCollection {
++        isCustomCollection() ||
++        (isCollection() && (getName() == "favorites" || getName() == "recent"))};
++
++    return visibleCollection && (!hasGlobalSearch() || hasGlobalSearchResults());
+ }
+ 
+ SystemData* SystemData::getFirstVisibleSystem()

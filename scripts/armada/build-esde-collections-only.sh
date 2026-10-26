@@ -1,6 +1,7 @@
 #!/usr/bin/bash
-# Build pinned ES-DE 3.5.0 with the RP6 collection-only, grid/carousel
-# navigation, and global collection-search patches.
+# Build pinned ES-DE 3.5.0 with the RP6 collection-only, automatic smart
+# collections, grid/carousel navigation, global collection search, the
+# marquee-aware game-title fallback, and isolated direct-drag carousel touch.
 
 set -euo pipefail
 export GIT_PAGER=cat
@@ -11,11 +12,15 @@ source_url=https://gitlab.com/es-de/emulationstation-de.git
 build_root=${HOME}/retroid-pocket-build/es-de-3.5.0-collections-only
 source_dir=${build_root}/source
 patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-collections-only.patch
+smart_collections_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-smart-collections.patch
+collection_order_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-collection-order.patch
 grid_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-grid-paging.patch
 row_navigation_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-grid-row-navigation.patch
 carousel_five_jump_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-carousel-five-jump.patch
 global_search_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-global-search.patch
 global_search_menu_scale_fix_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-global-search-menu-scale-fix.patch
+marquee_title_fallback_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-marquee-title-fallback.patch
+gamelist_touch_patch_file=${HOME}/retroid-pocket-tools/es-de-3.5-gamelist-touch.patch
 
 if [[ $(uname -m) != aarch64 ]]; then
     echo 'This builder is only for the inspected ARM64 Armada system.' >&2
@@ -27,6 +32,14 @@ if ! tr -d '\0' </proc/device-tree/model | grep -Fq "${expected_model}"; then
 fi
 if [[ ! -f ${patch_file} ]]; then
     echo "Missing patch: ${patch_file}" >&2
+    exit 1
+fi
+if [[ ! -f ${smart_collections_patch_file} ]]; then
+    echo "Missing patch: ${smart_collections_patch_file}" >&2
+    exit 1
+fi
+if [[ ! -f ${collection_order_patch_file} ]]; then
+    echo "Missing patch: ${collection_order_patch_file}" >&2
     exit 1
 fi
 if [[ ! -f ${grid_patch_file} ]]; then
@@ -47,6 +60,14 @@ if [[ ! -f ${global_search_patch_file} ]]; then
 fi
 if [[ ! -f ${global_search_menu_scale_fix_patch_file} ]]; then
     echo "Missing patch: ${global_search_menu_scale_fix_patch_file}" >&2
+    exit 1
+fi
+if [[ ! -f ${marquee_title_fallback_patch_file} ]]; then
+    echo "Missing patch: ${marquee_title_fallback_patch_file}" >&2
+    exit 1
+fi
+if [[ ! -f ${gamelist_touch_patch_file} ]]; then
+    echo "Missing patch: ${gamelist_touch_patch_file}" >&2
     exit 1
 fi
 if ! command -v podman >/dev/null; then
@@ -87,6 +108,10 @@ unapply_managed_patch() {
     fi
 }
 
+unapply_managed_patch 'gamelist touch patch' "${gamelist_touch_patch_file}"
+unapply_managed_patch 'marquee title-fallback patch' "${marquee_title_fallback_patch_file}"
+unapply_managed_patch 'collection-order patch' "${collection_order_patch_file}"
+unapply_managed_patch 'smart-collections patch' "${smart_collections_patch_file}"
 unapply_managed_patch 'global-search menu-scale fix' "${global_search_menu_scale_fix_patch_file}" --recount
 unapply_managed_patch 'global-search patch' "${global_search_patch_file}" --recount
 unapply_managed_patch 'carousel five-jump patch' "${carousel_five_jump_patch_file}"
@@ -151,6 +176,42 @@ elif git -C "${source_dir}" apply --recount --reverse --check "${global_search_m
     echo 'Global-search menu-scale fix is already applied.'
 else
     echo 'Source tree differs from both the pre-fix and expected menu-scale-fix state.' >&2
+    exit 1
+fi
+
+if git -C "${source_dir}" apply --check "${smart_collections_patch_file}"; then
+    git -C "${source_dir}" apply "${smart_collections_patch_file}"
+elif git -C "${source_dir}" apply --reverse --check "${smart_collections_patch_file}"; then
+    echo 'Smart-collections patch is already applied.'
+else
+    echo 'Source tree differs from both the pre-smart-collections and expected patched state.' >&2
+    exit 1
+fi
+
+if git -C "${source_dir}" apply --check "${collection_order_patch_file}"; then
+    git -C "${source_dir}" apply "${collection_order_patch_file}"
+elif git -C "${source_dir}" apply --reverse --check "${collection_order_patch_file}"; then
+    echo 'Collection-order patch is already applied.'
+else
+    echo 'Source tree differs from both the pre-collection-order and expected patched state.' >&2
+    exit 1
+fi
+
+if git -C "${source_dir}" apply --check "${marquee_title_fallback_patch_file}"; then
+    git -C "${source_dir}" apply "${marquee_title_fallback_patch_file}"
+elif git -C "${source_dir}" apply --reverse --check "${marquee_title_fallback_patch_file}"; then
+    echo 'Marquee title-fallback patch is already applied.'
+else
+    echo 'Source tree differs from both the pre-title-fallback and expected patched state.' >&2
+    exit 1
+fi
+
+if git -C "${source_dir}" apply --check "${gamelist_touch_patch_file}"; then
+    git -C "${source_dir}" apply "${gamelist_touch_patch_file}"
+elif git -C "${source_dir}" apply --reverse --check "${gamelist_touch_patch_file}"; then
+    echo 'Gamelist touch patch is already applied.'
+else
+    echo 'Source tree differs from both the pre-touch and expected touch-patched state.' >&2
     exit 1
 fi
 
