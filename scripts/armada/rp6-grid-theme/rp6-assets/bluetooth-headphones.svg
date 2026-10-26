@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171717"/>
+      <stop offset="1" stop-color="#050505"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" rx="34" fill="url(#bg)"/>
+  <path d="M151 515v-92c0-89 66-161 149-161s149 72 149 161v92"
+        fill="none" stroke="#d3ab4e" stroke-width="24" stroke-linecap="round"/>
+  <rect x="112" y="474" width="92" height="174" rx="38" fill="none" stroke="#f1d58d" stroke-width="22"/>
+  <rect x="396" y="474" width="92" height="174" rx="38" fill="none" stroke="#f1d58d" stroke-width="22"/>
+  <path d="M300 300v260l88-82-88-78 88-77-88-83v60m0 160-85-78m85 18-85 79"
+        fill="none" stroke="#d3ab4e" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="300" y="112" fill="#f1d58d" font-family="sans-serif" font-size="42" font-weight="700" text-anchor="middle">BLUETOOTH</text>
+  <text x="300" y="825" fill="#d3ab4e" font-family="sans-serif" font-size="40" font-weight="700" text-anchor="middle">HEADPHONES</text>
+</svg>

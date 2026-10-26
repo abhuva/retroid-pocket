@@ -50,11 +50,21 @@ the result in a dialog.
 `sync-roms-over-usb.ps1` is the Windows-side content-aware ROM synchronizer.
 It hashes both trees, reuses identical files even when an earlier test used a
 temporary name, transfers only missing data over SFTP, commits uploads with an
-atomic temporary-name/rename sequence, and verifies every destination SHA-256:
+atomic temporary-name/rename sequence, and verifies every destination SHA-256.
+The historical full-tree invocation was:
 
 ```text
 powershell -File .\sync-roms-over-usb.ps1 -SourceRoot ..\..\ROMs
 ```
+
+It records the staging workflow used in the 2026-10-15 reconciliation. The
+canonical collection has since moved to
+`D:\ROMS`, while Armada is now explicitly a curated subset. Do not point the
+synchronizer at `D:\ROMS` merely because it is canonical: the script attempts
+to place every file under the supplied source root on Armada. Use an intentional
+deployment staging tree or a specifically selected platform subtree. The script
+does not decide collection membership and must not be used as a bidirectional
+mirror or as authority to delete canonical files.
 
 If an older, non-atomic run was interrupted after creating a partial final
 path, resume that known transfer with `-RecoverInterruptedTransfer`. Conflicts
@@ -108,15 +118,82 @@ uncontrollable frontend. KDE continues running behind ES-DE, so a normal ES-DE
 exit reveals the desktop. `disable` removes only the exact managed entry (or
 the earlier managed symlink) and refuses to remove an unrelated entry.
 
-If `/usr/bin/steam` exists and no Steam process is running, the same preflight
-starts `steam -silent` asynchronously before ES-DE. ES-DE does not wait for it.
-This warms Steam without opening its normal library window while leaving the
-Steam-generated game shortcuts and Steam's provider responsibilities unchanged.
+The preflight intentionally does not start Steam. Steam is now on-demand because
+the resident client and web helpers cost meaningful memory even when most of the
+session is spent in emulators or non-Steam games.
+
+## Miracast screen mirroring
+
+The user-scoped GNOME Network Displays Flatpak provides the verified wireless
+display path for the owner's Miracast-only Samsung TV. Install the tracked
+helpers under `~/retroid-pocket-tools`, close ES-DE, and manage the integration
+with:
+
+```text
+flatpak install --user flathub org.gnome.NetworkDisplays
+python3 ./configure-esde-miracast.py status
+python3 ./configure-esde-miracast.py apply
+python3 ./configure-esde-miracast.py rollback ~/retroid-pocket-backups/esde-miracast-apply-TIMESTAMP
+```
+
+`apply` requires `org.gnome.NetworkDisplays` to be installed for the current
+user. It adds a payload-free `tools` system, one Settings collection entry,
+manual metadata/artwork, and a matching KDE launcher. It backs up every managed
+path first and refuses to edit ES-DE while ES-DE is running.
+
+`toggle-miracast.sh` is the frontend command. The first selection starts
+`launch-miracast.sh` in the collectible user unit `rp6-miracast.service` and
+returns immediately, allowing ES-DE to resume. The manager follows the
+connection-created audio sink, routes the default and current streams to the
+TV, and briefly loads `focus-esde-after-miracast.js` so KWin raises ES-DE after
+the TV connects. Selecting Screen Mirroring again kills only Network Displays,
+stops the transient unit, and restores the prior non-Miracast sink. Closing the
+application has the same audio-restoration behavior.
+
+Do not change this back to a foreground ES-DE command. That tested design left
+ES-DE on its black launch surface and allowed a touch to raise the black surface
+over both the local and mirrored displays. The background toggle was owner-
+verified for picture, TV audio, and automatic ES-DE return on 2026-10-17. The
+known-good rollback is
+`~/retroid-pocket-backups/esde-miracast-apply-20261017-180603+0300`.
+
+## Bluetooth headphones
+
+`configure-esde-bluetooth.py` adds a separate Bluetooth Headphones source
+system whose only payload is a `.bluetooth` marker exposed through the existing
+Settings collection. It discovers one connected paired audio device at apply
+time (or accepts its exact alias through `--device-name`) and writes the device
+address only to an owner-readable file on Armada; the address is not tracked in
+this repository.
+
+```text
+python3 ./configure-esde-bluetooth.py status
+python3 ./configure-esde-bluetooth.py apply
+python3 ./configure-esde-bluetooth.py rollback ~/retroid-pocket-backups/esde-bluetooth-apply-TIMESTAMP
+```
+
+Selecting Bluetooth Headphones starts the collectible transient unit
+`rp6-bluetooth-headphones.service` and returns immediately to ES-DE. Its manager
+powers on Bluetooth, connects the already-paired device, selects A2DP stereo,
+makes that sink the real PipeWire default, and moves existing streams. It then
+reconnects and reapplies the route after temporary device loss. Selecting the
+entry again stops the manager, disconnects the headset, and restores the prior
+non-Bluetooth sink. It yields while the Miracast manager is active; the toggle
+refuses a route change until Screen Mirroring is stopped.
+
+Apply and rollback require ES-DE to be closed and back up every managed path.
+The manual collection manifest currently places both `.bluetooth` and
+`.miracast` utilities in Settings. The first live installation is backed up under
+`~/retroid-pocket-backups/esde-bluetooth-apply-20261025-221405+0200`.
 
 The stock Steam system launches in the background, allowing ES-DE to accept a
 second game while Steam is still preparing the first. `launch-steam-game.sh`
 instead holds an exclusive per-user lock, submits the desktop launcher's app ID,
 and follows Steam's tracked-process log until the game leaves its running list.
+If Steam is not already running, the guard starts it silently with the selected
+app URI and waits up to 120 seconds for the client process. A client started by
+the guard receives a normal `steam -shutdown` request after the game exits; a
+Steam session that was already running is left alone.
 `configure-esde-steam-launch-guard.py` reversibly installs a custom foreground
 Steam system definition:
 
@@ -139,32 +216,48 @@ window rule.
 
 ## Pocket 6 microphone prototype
 
-Status: the 2026-10-14 real-signal test failed and was rolled back. The source
-opened but delivered no samples, and direct ALSA capture returned
-`Input/output error`. Do not treat this prototype or the Odin 2 route as a
-working Pocket 6 microphone fix.
-
-`rp6-microphone-prototype.sh` creates a user-level PipeWire source for the
-existing ALSA capture device and applies the internal-DMIC mixer route from
-Armada PR #432:
+Status: failed and rolled back. The original Odin 2 route failed, and the
+Pocket 6 mixer-only route produces only a fixed startup transient followed by
+zeros. This was reproduced through direct ALSA, PipeWire, and Firefox. The
+user-level source and login service are not installed.
 
 ```text
 bash ./rp6-microphone-prototype.sh status
-bash ./rp6-microphone-prototype.sh apply
-bash ./rp6-microphone-prototype.sh rollback
+bash ./rp6-microphone-prototype.sh remove BACKUP_DIR
 ```
 
-The script does not record audio. `apply` automatically rolls back if PipeWire
-fails or the new source does not appear. `rollback` removes only the prototype
-file and restores the exact mixer values captured before the first test.
+`BACKUP_DIR` must contain an `alsa-state` captured before the route was first
+changed. `remove` disables the service, removes only the managed PipeWire
+fragment, and restores the exact verified baseline controls. `install` now
+refuses by default because exposing a source is not proof of sustained capture.
 
-This is intentionally not enabled as a persistent login service. Stock Android
-has since confirmed that its normal `handset-mic` path uses `SWR_MIC10` with
-DMIC6/DMIC7 through DEC0; the separate speaker/back mic uses `SWR_MIC6` with
-DMIC2/DMIC3. Before changing this script's route, capture the baseline values
-for every additional Linux control and extend rollback accordingly. Automatic
-internal/headset switching should be added only after direct ALSA and real
-application capture both pass.
+The capture-test commands require explicit
+`RP6_MIC_CAPTURE_APPROVED=1`. They write only to `/dev/shm`, print numeric
+signal statistics, and delete the sample. Never use them without the owner's
+approval. They now inspect the final second as well as whole-capture levels.
+See `rp6-microphone-2026-10-15.md` for the measured failure, rollback, and the
+follow-up audit that rejected the suspected device-tree mapping change.
+`matrix-test` also tested nine plausible DMIC6/7 port and DMIC6/7/8 DAPM-gate
+combinations; all produced the identical startup transient and then zeros.
+
+`collect-rp6-dapm.sh` is a read-only, root-gated follow-up collector. It reads
+only ASoC/DAPM text diagnostics plus the ALSA inventory, records no audio, and
+writes a user-owned snapshot below `~/retroid-pocket-backups`. Run it locally
+in Armada's Konsole so the administrator password remains private:
+
+```text
+sudo ~/retroid-pocket-tools/collect-rp6-dapm.sh
+```
+
+For the Pocket 6 virtual keyboard, `collect-rp6-dapm-launcher.sh` and
+`collect-rp6-dapm.desktop` provide the same operation through a graphical
+administrator prompt. The launcher neither receives nor stores the password.
+
+`rp6-microphone-browser-test.html` is the local-only Firefox diagnostic used
+during the trial. Serve it only from `127.0.0.1`; it neither uploads nor saves
+audio. It confirmed that Firefox could open an uncorked stream from the
+prototype source, but that stream still became silent after the startup
+transient.
 
 ## ES-DE and PS2 trial
 
@@ -191,6 +284,111 @@ and installs `~/.local/bin/armsx2` so ES-DE launches the AppImage in batch mode.
 - Select+X opens ARMSX2's pause menu;
 - Select+Start exits back to ES-DE;
 - Select+R1 saves and Select+L1 loads the current state slot.
+
+`configure-rpcs3-terraria-trial.sh` manages the separate native ARM64 RPCS3
+test. It verifies pinned checksums for the official AppImage, firmware package,
+and private image; installs firmware into the AppImage's portable home;
+and writes the Pocket 6 SDL controller profile. The live RPCS3 device key is
+`Xbox Series X Controller 1`, and face buttons must use RPCS3's positional
+`West`/`South`/`East`/`North` names rather than Xbox letters. The PS button is
+available through Home/Guide or Select+Start.
+
+```text
+bash ./configure-rpcs3-terraria-trial.sh status
+bash ./configure-rpcs3-terraria-trial.sh install-firmware
+bash ./configure-rpcs3-terraria-trial.sh configure-controller
+bash ./configure-rpcs3-terraria-trial.sh launch
+```
+
+`configure-esde-rpcs3.py` promotes the proven trial into the frontend. It moves
+the verified image to `~/ROMs/ps3/Terraria.iso`, installs a PS3 custom-system
+entry, metadata and artwork, and uses `launch-rpcs3-game.sh` as a foreground
+process. When RPCS3 exits through its PS menu, ES-DE resumes. Before applying,
+the helper backs up every gamelist plus the custom systems file and affected
+media/wrapper; it never copies the private image into a backup or this repo.
+Refresh the local inspector afterward, assign Terraria to the desired
+collections, and publish the manual draft:
+
+```text
+python3 ./configure-esde-rpcs3.py status
+python3 ./configure-esde-rpcs3.py apply
+python3 ./configure-esde-rpcs3.py rollback ~/retroid-pocket-backups/esde-rpcs3-TIMESTAMP
+```
+
+The owner verified frontend launch, in-game controls, clean exit, and return to
+ES-DE on 2026-10-16. A visible ES-DE window is not proof that startup is ready:
+the first post-integration cold start took 212.299 seconds and accepted no input
+until controller setup and theme loading completed in `es_log.txt`.
+
+`configure-esde-rpcs3-skyrim.py` adds Skyrim BLUS30778 to that proven base. It
+requires the checksum-pinned image in the RPCS3 trial directory, moves it into
+`~/ROMs/ps3`, merges metadata without discarding existing PS3 play statistics,
+installs artwork, and creates the official title-specific `Write Color Buffers`
+override together with the Pocket 6-validated `OpenGL` renderer and `Async
+Recompiler (multi-threaded)` shader mode. It backs up every gamelist, PS3 media,
+and any prior title config but never copies the ISO into a backup:
+
+```text
+python3 ./configure-esde-rpcs3-skyrim.py status
+python3 ./configure-esde-rpcs3-skyrim.py apply
+python3 ./configure-esde-rpcs3-skyrim.py rollback ~/retroid-pocket-backups/esde-rpcs3-skyrim-TIMESTAMP
+```
+
+The initial v1.00 boot compiled successfully but then stalled before any RSX
+submission. Sony's cumulative v1.09 update is now installed separately in the
+portable RPCS3 home at `dev_hdd0/game/BLUS30778`. Its PARAM.SFO identifies
+BLUS30778 version 01.09. Delete only that title directory to roll back the update
+while preserving the ISO, firmware, global configuration, and other games.
+The first updated boot completed its new cache build but then reproduced the
+same six-SPU saturation and no-render stall as v1.00, so the update alone is not
+a fix.
+
+OpenGL renders Skyrim correctly on the Pocket 6 but does not cover KDE's panel
+under native Wayland. An early KWin resize helper was rejected after a loading
+stall and geometry mismatch. `launch-rpcs3-game.sh` instead selects Qt/XCB only
+for the canonical OpenGL images `~/ROMs/ps3/Skyrim.iso` and
+`~/ROMs/ps3/Dark Souls II.iso`, allowing KWin to honor RPCS3's own
+`--fullscreen` hint. RPCS3 games not on that allowlist remain on native Wayland. Skyrim's active
+title config also selects `Async Recompiler (multi-threaded)`: freedreno lacks
+the bindless-texture feature required by RPCS3's default shader-interpreter path,
+which caused repeated compilation failures and an RSX worker segfault. The
+non-interpreter setting played through the full intro, generated 502 OpenGL
+pipelines, and exited cleanly to ES-DE. A warm launch reused that cache, played
+smoothly, expanded it to 621 pipelines for newly visited scenes, and again
+exited cleanly without a renderer failure. Preserve the active cache. Temporary
+fallback output can still appear while a genuinely new shader compiles, and the
+owner reports subtle white speckles in dark areas. Earlier MSAA Disabled and
+Write Depth Buffer failures were Vulkan-only and do not rule out isolated tests
+against the current OpenGL/non-interpreter baseline.
+
+`configure-esde-rpcs3-darksouls2.py` adds the checksum-pinned BLUS41045 image
+after it has already been placed at `~/ROMs/ps3/Dark Souls II.iso`. It merges
+manual metadata, installs staged public artwork, and creates an isolated first-
+test config with OpenGL and `Async Recompiler (multi-threaded)`. It intentionally
+does not copy Skyrim's `Write Color Buffers` override. Every gamelist, the PS3
+media tree, and any prior BLUS41045 config are backed up before application:
+
+```text
+python3 ./configure-esde-rpcs3-darksouls2.py status
+python3 ./configure-esde-rpcs3-darksouls2.py apply
+python3 ./configure-esde-rpcs3-darksouls2.py rollback ~/retroid-pocket-backups/esde-rpcs3-darksouls2-TIMESTAMP
+```
+
+`launch-vita3k-game.sh` launches an already installed Vita title by title ID.
+It validates the Pocket 6 and title installation, prevents concurrent launches,
+forces the working Qt/XCB frontend, and keeps Vita3K in the foreground for a
+future ES-DE integration. The SDL frontend is intentionally excluded because
+build 4187 crashes on Wayland Vulkan surface creation and stalls when forced to
+X11 on the current Armada session. `vita3k-vitasnake.desktop` supplies the
+one-click KDE trial shortcut for the installed `GRZB00002` homebrew test.
+`vita3k-controller-exit.py` monitors the virtual Xbox controller and, on
+Select+Start, loads the one-shot `close-vita3k-window.js` KWin helper. That
+helper sends a normal close request only to Vita3K's Qt main window; the
+launcher stops the guard and unloads the helper when the emulator exits. The
+native desktop-only exit confirmation is disabled for this console-style path.
+`dismiss-vita3k-update-window.js` is a narrowly targeted one-shot helper for
+closing Vita3K's controller-inaccessible `Update Available` notice while a
+pinned build is under test.
 
 `install-retroarch-trial.sh` installs the current Flathub ARM64 RetroArch into
 the user's Flatpak installation, grants access to the Armada home/removable
@@ -247,9 +445,15 @@ not committed to this repository.
 
 ## Custom ES-DE collections
 
-`configure-esde-collections.py` creates the owner's overlapping franchise/genre
-library as custom collections. Run it as the normal Armada user while ES-DE is
-closed:
+Collection membership is manual and is owned by the tracked
+`esde-collections.json` manifest. The Windows Library Inspector is the normal
+editor: **Manage collections** changes and previews a local draft, while the
+separate **Publish to Armada** action backs up and installs that draft. No title
+or scraped-genre classification rules remain.
+
+`configure-esde-collections.py` is the device-side validator, apply helper, and
+rollback path. Install it together with `esde-collections.json`, then run it as
+the normal Armada user while ES-DE is closed:
 
 Exit ES-DE through its own UI before applying changes. A managed-service stop
 of the custom build on 2026-10-15 ended in a coredump, although the subsequent
@@ -261,23 +465,19 @@ python3 ./configure-esde-collections.py apply
 python3 ./configure-esde-collections.py rollback ~/retroid-pocket-backups/esde-collections-TIMESTAMP
 ```
 
-The configured groups are GTA Games, Zelda, Gargoyles Quest, Action, Action
-RPG, Adventure, RPG, Tactical RPG, Strategy, Shooter, Shoot 'em Up,
-Platformer, Beat 'em Up, Fighting, Racing, Sports, Pinball, Puzzle, Rhythm,
-Simulation, and Party & Casual. Classification is reproducible and
-overlapping, so hybrids appear in every useful genre. Demon's Crest is
-intentionally included with Gargoyles Quest. PlayStation playlists are treated
-as one launch entry and their referenced BIN/CUE support files are not
-separately listed.
+Collections can overlap freely, but every membership is explicit. The manifest
+stores opaque SHA-256 keys derived from normalized logical paths, not private
+filenames. The local snapshot resolves those keys to titles for editing; the
+device helper resolves them to existing launchable paths during validation and
+apply. PlayStation playlists remain one logical entry and referenced BIN/CUE
+support files are not separately exposed.
 
 `apply` first backs up the existing ES-DE settings and collections under
 `~/retroid-pocket-backups`. With the custom frontend build it enables the flat,
 collection-only home view, sorts favorites first and names ascending within
-both favorite states, and sets up a lean English ScreenScraper pass
-(metadata, ratings, covers, screenshots, marquees, and generated miximages).
-It disables large ancillary downloads such as videos, manuals, fanart, back
-covers, 3D boxes, and physical media. It does not launch ES-DE or start
-scraping.
+both favorite states, writes exactly the ordered custom collections in the
+manifest, and removes custom collection files that are no longer in the draft.
+It does not alter scraper preferences, launch ES-DE, or start scraping.
 
 ### Installed Steam games
 
@@ -302,13 +502,16 @@ Steam media. The helper copies existing `.desktop` launchers, retrieves English
 public Steam Store metadata and gameplay screenshots, and prefers Steam's local
 600x900 cached cover. It preserves ES-DE favorite and play-history fields on
 reruns. GRID (2008), whose Store API record is no longer available, has an
-explicit audited fallback. After importing, run
-`configure-esde-collections.py apply` before restarting ES-DE.
+explicit audited fallback. After importing, refresh the local inspector, assign
+the new title manually, and publish the collection draft before restarting
+ES-DE.
 
 `es-de-3.5-collections-only.patch`, `es-de-3.5-grid-paging.patch`,
 `es-de-3.5-grid-row-navigation.patch`, `es-de-3.5-carousel-five-jump.patch`,
 `es-de-3.5-global-search.patch`, and
-`es-de-3.5-global-search-menu-scale-fix.patch`, together with
+`es-de-3.5-global-search-menu-scale-fix.patch`, plus
+`es-de-3.5-smart-collections.patch`, `es-de-3.5-collection-order.patch`, and
+`es-de-3.5-marquee-title-fallback.patch`, together with
 `build-esde-collections-only.sh` provide
 the owner-specific flat home view that stock ES-DE does not support. The patch
 adds an opt-in `CollectionOnlySystemView` setting. When enabled, original game
@@ -316,6 +519,13 @@ systems remain loaded for launching, scraping, metadata and collection editing,
 but only discrete custom collections are shown in the home carousel and quick
 system navigation. If no custom collection is available, it safely falls back
 to the normal system view.
+
+The smart-collections patch admits only ES-DE's built-in **Favorites** and
+**Last played** automatic collections into collection-only mode and changes the
+upstream last-played cap from 50 to 20. Their memberships remain live ES-DE
+metadata views rather than custom collection files. Applying or publishing the
+manual manifest enables `favorites,recent`; it does not serialize either smart
+collection into `esde-collections.json`.
 
 The build helper pins ES-DE 3.5.0 by commit, applies the patches, and creates an
 ARM64 AppImage inside a disposable Ubuntu 24.04 Podman container. Build tools
@@ -337,6 +547,19 @@ The carousel patch retains one-item Left/Right movement in a horizontal game
 carousel and maps Up/Down plus L1/R1 to five-item jumps. The current RP6 theme
 uses this carousel; the grid patches remain in the build for compatibility with
 the older grid variant.
+
+The touch patch is deliberately limited to the horizontal collection-home and
+collection-gamelist carousels. After a small direction lock, a drag beginning
+over the visible row moves it continuously at its theme-defined item spacing and
+changes selection as each item crosses center. Release applies a short velocity
+projection and snaps with ES-DE's ordinary carousel animation; total travel is
+capped at eight items, and holding still before release suppresses momentum. A
+short tap must begin and end on the highlighted center collection or cover to
+use the same selection path as the A button. Screenshot media and menus are not
+touch targets. Gestures are ignored during view transitions. Existing
+keyboard/controller dispatch remains on `InputManager`; meaningful physical
+input cancels a live drag before it is dispatched, while minor axis jitter does
+not. The center tap alone is translated to an Enter key event.
 
 The global-search patch maps R3 to a session-only title filter while preserving
 L3 random selection. It normalizes case, punctuation, and accents, requires all
@@ -399,18 +622,35 @@ python3 ./finalize-esde-manual-metadata.py rollback ~/retroid-pocket-backups/esd
 ```
 
 The helper backs up the affected gamelists and every media destination. It does
-not alter any ROM. Re-run `configure-esde-collections.py apply`
-afterward so Dustline and Engine Lab both enter Racing Games.
+not alter any ROM. Refresh the local inspector afterward, assign Dustline and
+Engine Lab to the desired manual collections, and publish the draft.
 
 ### RP6 visual carousel theme
 
 `install-esde-rp6-grid-theme.py` creates a reversible user theme by copying the
-built-in Linear theme and overlaying `rp6-grid-theme/`. It then selects the
-`rp6Grid` variant. The home carousel retains the Linear layout but adopts the
-same polished black-and-gold background and gold accents as the game view. Game
-collections add a smaller framed screenshot/miximage near the top, a large
-title, and a horizontal carousel of five covers in the lower half. The selected
-center cover is largest, with a symmetric size falloff toward the sides.
+built-in Linear theme and overlaying `rp6-grid-theme/`. It provides the earlier
+`rp6Grid` layout as a selectable fallback and selects `rp6Stage` by default.
+Both variants retain the existing black-and-gold collection home carousel,
+including the gold Favorites and Last played icons; the stage pass changes only
+the game browser inside a collection.
+
+`rp6Stage` divides that browser into a matte-black wall and glossy floor. A
+large, hard-edged gold display shows the selected screenshot or miximage. A
+second flipped copy of that live media creates a restrained floor reflection
+behind the covers. The seven-cover carousel is raised and bottom-aligned on the
+visual floor, with a stronger selected center cover, quieter side covers, and
+ES-DE's native per-cover reflections. The gold focus rim applies only to the
+selected cover so the row retains a clear hierarchy. It is an
+aspect-ratio-preserving silhouette of the selected cover, bottom-anchored at
+the same floor baseline; square Game Boy art and tall Steam covers therefore
+remain attached to it without stretching. A localized floor mask reduces only
+the brighter selected-cover reflection while preserving the side reflections.
+The inherited help strip, its backing panel, and the custom paging hint are
+hidden. The screen, floor, carousel and reflection baseline move down by `0.08`
+of the display into that reclaimed space, with the cover baseline at `0.90`.
+Scraped marquee/title art is centered at the top and can overlap the screenshot
+frame. The old corner game name is removed, and the active theme defines no
+generated text-title fallback.
 The installer sets `QuickSystemSelect` to `disabled`, because that earlier
 gamelist handler otherwise consumes L1/R1 before the carousel can perform its
 five-item jump. Left/Right moves one and Up/Down or L1/R1 moves five. Use B to
@@ -427,3 +667,97 @@ python3 ./install-esde-rp6-grid-theme.py rollback ~/retroid-pocket-backups/esde-
 them. It requires a readable built-in Linear theme from either the AppImage or
 the retained ES-DE build tree. Removing or rolling back this theme does not
 affect ROMs, gamelists, metadata, saves, or either AppImage.
+The first Armada deployment selected `rp6Stage` on 2026-10-26 and is backed up
+under `esde-rp6-grid-20261026-175516+0200`. ES-DE loaded it with no theme error
+or warning. The follow-up aspect-ratio/reflection correction is backed up under
+`esde-rp6-grid-20261026-181315+0200` and also loaded cleanly; owner visual
+confirmation remains pending. A follow-up carousel offset aligns the actual
+selected cover and its native reflection with the rim's `0.82` floor anchor;
+its pre-change backup is `esde-rp6-grid-20261026-181642+0200`.
+The adaptive gold cover silhouette is currently disabled for a clean comparison;
+the retained element can be re-enabled without rebuilding ES-DE. Preserve
+`esde-rp6-grid-20261026-181801+0200` as the pre-disable rollback.
+The marquee-aware frontend and downshifted theme were activated on 2026-10-26.
+Preserve `esde-marquee-title-fallback-20261026-182927+0200` for the prior
+AppImage and `esde-rp6-grid-20261026-182938+0200` for the prior theme. The new
+AppImage SHA-256 is
+`aa8ef983518ea3ec29b38af8a892a7b9609879a658fdc61d1b95a9de9957bb49`;
+startup and theme parsing were clean.
+The first fallback was mistakenly configured as a scrolling container, so it
+remained visible behind marquee art. A plain-text correction still misdetected
+marquees for collection wrappers, so the active theme removes the fallback
+element completely. The marquee maximum is `0.768 0.252`, 20 percent below the
+preceding pass. Preserve `esde-rp6-grid-20261026-183318+0200` before the first
+correction and `esde-rp6-grid-20261026-183629+0200` before this marquee-only
+version.
+
+A direct-view touch prototype was compiled and installed on 2026-10-26 with
+SHA-256
+`58f75ec47774f4334743e7ab4bff36d4c929a16fe1a7ccb6a9e38b857e6834bd`.
+It suppressed normal frontend input and raised SIGBUS while being stopped, so
+it was rejected and rolled back. The restored AppImage had SHA-256
+`aa8ef983518ea3ec29b38af8a892a7b9609879a658fdc61d1b95a9de9957bb49`;
+the rollback source is
+`esde-gamelist-touch-pre-20261026-193233+0200.AppImage`. Do not reconstruct or
+redeploy that direct-view implementation.
+
+The tracked patch now contains its event-loop successor and is applied by
+`build-esde-collections-only.sh`. The successor does not intercept existing
+input: it observes Linux finger events after normal parsing and converts only a
+completed, gated gamelist gesture into mapped keyboard events for the next
+event-loop iteration. The initial one-step AppImage had SHA-256
+`096a430c642601378cc7b233b4dbe57d22c54d8330bb543e6759f85f1158c71b` and was
+activated on 2026-10-26. Its preceding AppImage is preserved at
+`~/retroid-pocket-backups/esde-gamelist-touch-successor-pre-20261026-235535+0200.AppImage`.
+Startup, library/theme loading, controller enumeration, and absence of a new
+coredump were verified; the owner then confirmed touch operation and completed
+a clean touch-launched game round trip.
+
+The 2026-10-27 follow-up makes swipe travel proportional. Its AppImage SHA-256
+is `d5cb8ed33108a30f4778c13534ae8f587db4b25d2933e4bd84b249c8373e810b`.
+The verified one-step AppImage is preserved at
+`~/retroid-pocket-backups/esde-gamelist-touch-single-step-pre-20261027-000915+0200.AppImage`,
+and the corresponding patch is preserved at
+`~/retroid-pocket-backups/esde-gamelist-touch-single-step-20261027-000315+0200.patch`.
+The proportional build started cleanly with the virtual controller and no new
+coredump. The owner confirmed its result but found its release-only response
+disconnected. It is preserved at
+`~/retroid-pocket-backups/esde-gamelist-touch-release-distance-pre-20261027-002850+0200.AppImage`;
+the matching patch is
+`~/retroid-pocket-backups/es-de-3.5-gamelist-touch-release-distance-20261027-002231+0200.patch`.
+
+The game-browser-only direct-drag successor had AppImage SHA-256
+`5b739aacf1566081c206e5b173f727519aeb49180358b98769a2cb9e7a16c29f`.
+It started through the normal generated autostart service, loaded the full
+library and `rp6-visual-grid-es-de` theme in 5.501 seconds, detected the virtual
+Xbox controller, and logged no warning, error, or new coredump. The owner
+verified the physical touch feel on 2026-10-27. The immediately preceding
+direct-drag build is
+preserved at
+`~/retroid-pocket-backups/esde-gamelist-touch-direct-drag-initial-pre-20261027-003606+0200.AppImage`.
+
+The active follow-up extends the identical direct-drag mechanic to the centered
+collection-home carousel while retaining the verified game-browser behavior.
+Its AppImage SHA-256 is
+`c96bdfe1fce351afd0ee331d4e592f1cced5586ef90dfa5f9ff08b1c5c145d9e`, and the
+touch patch SHA-256 is
+`c0c58ce859645c153c2720469f77ccee069f704f664d1ce46d3dc37680c8d40f`.
+The prior game-only patch is preserved at
+`~/retroid-pocket-backups/es-de-3.5-carousel-touch-game-only-20261027-004809+0200.patch`.
+The prior AppImage and settings are preserved as
+`esde-carousel-home-button-swap-pre-20261027-005342+0200.AppImage` and
+`esde-carousel-home-button-swap-pre-20261027-005342+0200-es_settings.xml`.
+The attempted `InputSwapButtons=true` change made all physical controls
+unresponsive in the owner's first test. It was immediately restored to `false`
+and ES-DE was restarted while retaining this touch build. Do not re-enable that
+global A/B-and-X/Y swap as the RP6 fix; a narrower A/B remap requires separate
+implementation. `es-de-rp6-input.xml` is the deployed replacement: it is a
+complete standard ES-DE mapping for virtual-controller GUID
+`0300f5a35e040000120b000001000000`, with only A/B button IDs exchanged. X/Y,
+directional controls, shoulders, sticks, and triggers retain their defaults,
+and `InputSwapButtons` remains false. The file is installed as
+`~/ES-DE/settings/es_input.xml`; moving it out of that directory restores the
+default mapping. Its SHA-256 is
+`fc95d460a459824d91ce501062765309c86aca47d5720831bf11f18d0752d792`.
+ES-DE started with the custom map; owner verification of physical input remains
+pending. Home touch is owner-verified.

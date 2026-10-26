@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vita3K - vitaSnake Test
+Comment=Launch the installed Vita homebrew graphics and controller test
+Exec=/var/home/armada/retroid-pocket-tools/launch-vita3k-game.sh GRZB00002
+Icon=/var/home/armada/.local/share/Vita3K/Vita3K/ux0/app/GRZB00002/sce_sys/icon0.png
+Terminal=false
+StartupNotify=false
+Categories=Game;Emulator;

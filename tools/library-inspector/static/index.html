@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RP6 Library Inspector</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,7 +14,7 @@
         <span class="brand-mark">RP6</span>
         <div>
           <strong>Library Inspector</strong>
-          <small>read-only workspace</small>
+          <small>local planning workspace</small>
         </div>
       </div>
 
@@ -30,15 +31,15 @@
 
     <main class="workspace">
       <header class="toolbar">
-        <div class="search-wrap">
+        <div class="search-wrap library-toolbar-control">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
           <input id="search" type="search" placeholder="Search name, genre, path, developer…" autocomplete="off">
           <kbd>/</kbd>
         </div>
-        <select id="platform-filter" aria-label="Platform filter">
+        <select id="platform-filter" class="library-toolbar-control" aria-label="Platform filter">
           <option value="">All platforms</option>
         </select>
-        <select id="sort-order" aria-label="Sort order">
+        <select id="sort-order" class="library-toolbar-control" aria-label="Sort order">
           <option value="favorite-name">Favorites, then name</option>
           <option value="name">Name</option>
           <option value="platform">Platform</option>
@@ -47,9 +48,15 @@
         <button id="refresh" class="primary-button" type="button">
           <span class="refresh-icon">↻</span> Refresh from device
         </button>
+        <button id="settings" class="icon-button" type="button" aria-label="Settings" aria-pressed="false" title="Settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 15.25A3.25 3.25 0 1 0 12 8.75a3.25 3.25 0 0 0 0 6.5Z"/>
+            <path d="M19.25 13.25a7.7 7.7 0 0 0 0-2.5l2-1.55-2-3.4-2.48 1a7.75 7.75 0 0 0-2.16-1.25L14.25 3h-4.5l-.36 2.55A7.75 7.75 0 0 0 7.23 6.8l-2.48-1-2 3.4 2 1.55a7.7 7.7 0 0 0 0 2.5l-2 1.55 2 3.4 2.48-1a7.75 7.75 0 0 0 2.16 1.25l.36 2.55h4.5l.36-2.55a7.75 7.75 0 0 0 2.16-1.25l2.48 1 2-3.4-2-1.55Z"/>
+          </svg>
+        </button>
       </header>
 
-      <section class="overview" aria-label="Library summary">
+      <section id="overview" class="overview" aria-label="Library summary">
         <div class="overview-heading">
           <div>
             <p class="eyebrow">CURRENT VIEW</p>
@@ -61,6 +68,84 @@
       </section>
 
       <section id="notice" class="notice hidden" role="status"></section>
+      <section id="sync-page" class="sync-page hidden" aria-labelledby="sync-title">
+        <div class="sync-heading">
+          <div>
+            <p class="eyebrow">CANONICAL ↔ DEPLOYMENT</p>
+            <h1 id="sync-title">Library sync</h1>
+            <p><code>D:\ROMS</code> is authoritative. Armada is a curated working subset.</p>
+          </div>
+          <button id="compare-libraries" class="primary-button" type="button">Compare libraries</button>
+        </div>
+        <section id="sync-notice" class="notice hidden" role="status"></section>
+        <div id="sync-summary" class="sync-summary"></div>
+        <div id="sync-filters" class="sync-filters hidden" role="group" aria-label="Library difference filter">
+          <button type="button" data-sync-filter="missing-canonical">Missing from canonical</button>
+          <button type="button" data-sync-filter="not-deployed">Not deployed</button>
+          <button type="button" data-sync-filter="content-differs">Content differs</button>
+          <button type="button" data-sync-filter="deployed">Deployed</button>
+          <button type="button" data-sync-filter="all">All</button>
+        </div>
+        <div id="sync-list" class="sync-list"></div>
+        <section id="sync-empty" class="empty-state hidden">
+          <div class="empty-glyph">✓</div>
+          <h2>No entries in this view</h2>
+          <p>Choose another comparison status.</p>
+        </section>
+      </section>
+      <section id="collections-page" class="collections-page hidden" aria-labelledby="collections-title">
+        <div class="collections-heading">
+          <div>
+            <p class="eyebrow">LOCAL DRAFT</p>
+            <h1 id="collections-title">Manage collections</h1>
+            <p>Edit locally and preview immediately. Publishing to Armada is a separate, backed-up action.</p>
+          </div>
+          <div class="collections-heading-actions">
+            <button id="remove-unresolved" class="danger-button hidden" type="button">Remove missing memberships</button>
+            <button id="reset-collections" class="secondary-button hidden" type="button">Discard draft</button>
+            <button id="new-collection" class="secondary-button" type="button">New collection</button>
+            <button id="publish-collections" class="primary-button" type="button">Publish to Armada</button>
+          </div>
+        </div>
+        <section id="collections-notice" class="notice hidden" role="status"></section>
+        <div class="collection-manager">
+          <aside class="collection-list-panel">
+            <div class="panel-label">COLLECTION ORDER</div>
+            <div id="collection-list" class="collection-list"></div>
+          </aside>
+          <section id="collection-editor" class="collection-editor">
+            <div class="collection-editor-empty">Choose a collection or create a new one.</div>
+          </section>
+        </div>
+      </section>
+      <section id="settings-page" class="settings-page hidden" aria-labelledby="settings-title">
+        <div class="settings-heading">
+          <p class="eyebrow">PREFERENCES</p>
+          <h1 id="settings-title">Settings</h1>
+          <p>Choose which artwork is used for game cards. This preference is stored only in this browser.</p>
+        </div>
+        <fieldset class="settings-group">
+          <legend>Card artwork</legend>
+          <div class="artwork-options">
+            <label class="artwork-option">
+              <input type="radio" name="card-artwork" value="all">
+              <span class="option-copy"><strong>All</strong><small>Combined boxart, screenshot, and title image</small></span>
+            </label>
+            <label class="artwork-option">
+              <input type="radio" name="card-artwork" value="boxart">
+              <span class="option-copy"><strong>Boxart</strong><small>Portrait cover, fitted without cropping</small></span>
+            </label>
+            <label class="artwork-option">
+              <input type="radio" name="card-artwork" value="screenshot">
+              <span class="option-copy"><strong>Screenshot</strong><small>Landscape gameplay image</small></span>
+            </label>
+            <label class="artwork-option">
+              <input type="radio" name="card-artwork" value="title">
+              <span class="option-copy"><strong>Title</strong><small>Standalone title/logo image</small></span>
+            </label>
+          </div>
+        </fieldset>
+      </section>
       <section id="game-grid" class="game-grid" aria-live="polite"></section>
       <button id="load-more" class="load-more hidden" type="button">Load more</button>
       <section id="empty-state" class="empty-state hidden">
@@ -74,6 +159,11 @@
       <button id="detail-close" class="detail-close" type="button" aria-label="Close details">×</button>
       <div id="detail-content"></div>
     </aside>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite">
+      <span id="toast-message"></span>
+      <button id="toast-action" type="button" class="hidden"></button>
+    </div>
   </div>
 
   <template id="game-card-template">

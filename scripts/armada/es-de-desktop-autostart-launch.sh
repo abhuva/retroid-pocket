@@ -7,7 +7,6 @@ launcher=${HOME}/.local/share/applications/armada-es-de.desktop
 service=org.shadowblip.InputPlumber
 interface=org.shadowblip.Input.CompositeDevice
 target=xbox-series
-steam_command=/usr/bin/steam
 
 if [[ $(uname -m) != aarch64 ]] ||
    ! tr -d '\0' </proc/device-tree/model | grep -Fq 'Retroid Pocket 6'; then
@@ -59,11 +58,6 @@ done
 if [[ ${controller_ready} -ne 1 ]]; then
     echo 'The Xbox Series virtual joystick did not appear; leaving KDE available.' >&2
     exit 1
-fi
-
-if [[ -x ${steam_command} ]] && ! pgrep -x steam >/dev/null 2>&1; then
-    echo 'Starting Steam silently in the background.'
-    nohup "${steam_command}" -silent >/dev/null 2>&1 &
 fi
 
 echo "Launching ${application} with the Xbox Series virtual controller ready."

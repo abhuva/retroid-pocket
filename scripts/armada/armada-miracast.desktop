@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Mirroring (Miracast)
+Comment=Mirror the Armada desktop and audio to a Miracast display
+Exec=/var/home/armada/retroid-pocket-tools/toggle-miracast.sh
+Icon=org.gnome.NetworkDisplays
+Terminal=false
+Categories=Utility;AudioVideo;
+StartupNotify=true

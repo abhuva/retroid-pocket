@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth Headphones
+Comment=Connect and route Armada audio to the managed Bluetooth headphones
+Exec=/var/home/armada/retroid-pocket-tools/toggle-bluetooth-headphones.sh
+Icon=audio-headphones-bluetooth
+Terminal=false
+Categories=Settings;AudioVideo;Audio;

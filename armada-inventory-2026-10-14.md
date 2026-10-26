@@ -422,6 +422,13 @@ of Goku II dumps and the raw DOS Tyrian and Windows Cave Story trees remain
 intentional exclusions because the selected combined/portable editions are
 already present.
 
+This describes the 2026-10-15 reconciliation only. On 2026-10-17 the owner
+reported that the canonical full collection had been moved to `D:\ROMS` to free
+space beside the repository. The repository-local `ROMs\_inbox` is now intake
+only, and Armada is a curated deployment subset rather than the library of
+record. The verified device totals above remain a dated device snapshot; they
+must not be used to prune the canonical Windows collection.
+
 The collection generator was expanded from six mutually exclusive collections
 to 21 overlapping genre and series collections. It classifies all 203 logical
 launch entries into 394 memberships: GTA Games 6, Zelda 5, Gargoyles Quest 3,
@@ -661,16 +668,124 @@ load state. A user-scoped wrapper adds ARMSX2's batch/fullscreen flags. One
 graphics/audio, all mapped controls, pause menu, save/load state, clean exit,
 and return to ES-DE were then owner-verified.
 
-The microphone level test is complete and negative rather than pending: the
-Odin 2 route does not produce samples on this RP6 installation and has been
-removed. Stock Android was then inspected over ADB. A live Sound Recorder
+On 2026-10-16 an isolated official ARM64 RPCS3 AppImage trial was added without
+changing the immutable OS. RPCS3
+v0.0.43-20311-17543d27 installed Sony firmware 4.93 into its portable home and
+booted the verified Terraria BLUS31537 disc through Vulkan on the Turnip Adreno
+740. The first controller profile used an incorrect SDL device name; the next
+matched the live controller but used obsolete Xbox face-button labels. The
+working profile selects `Xbox Series X Controller 1` and maps the four PS3 face
+buttons to RPCS3's current positional names `West`, `South`, `East`, and
+`North`. The owner verified directional input and face-button acceptance of
+Terraria's license agreement.
+
+Later that day the verified image was moved from the trial directory to
+`~/ROMs/ps3/Terraria.iso`, and a reversible ES-DE integration was applied. The
+foreground wrapper, PS3 system definition, one-game gamelist, authentic disc
+logo, custom cover/screenshot, and Action/Adventure collection memberships all
+passed static checks. The complete pre-change frontend backup is
+`esde-rpcs3-20261016-040723+0300`; collection regeneration has its own
+`esde-collections-20261016-040725+0300` backup. The controller profile maps the
+PS button to both Guide and the Select+Start chord. ES-DE started cleanly with
+the new definition and detected the Xbox Series virtual controller. Its first
+post-integration start exposed a fullscreen surface before input initialization
+and appeared frozen; the log later showed a 212.299-second startup, with the
+controller added only five seconds before `Finished loading theme`. After that
+event, the owner verified frontend launch, in-game buttons, clean exit, and
+return to ES-DE. RPCS3 was no longer running afterward while ES-DE remained
+active. Gameplay duration, performance, and saves remain pending.
+
+On 2026-10-16 Skyrim BLUS30778 v1.00 was then added through the same foreground
+PS3 path. Its 8,681,881,600-byte image was copied over USB under a `.part` name,
+matched SHA-256 `dffa9003a8e4c4000b77ecc421e63854d67b526828006c6d06c23754522e9fa6`,
+and only then moved to `~/ROMs/ps3/Skyrim.iso`. Disc PARAM.SFO requires firmware
+3.72 and identifies the bootable US retail title. The current RPCS3 export marks
+BLUS30778 Ingame and recommends `Write Color Buffers: true`; that override is
+isolated to the title. Metadata, retail cover, disc-native emblem/background,
+and Action/Action RPG/Adventure/RPG memberships passed static checks. Rollbacks
+are `esde-rpcs3-skyrim-20261016-043300+0300` and
+`esde-collections-20261016-043408+0300`; neither contains a disc image. ES-DE
+restarted to its readiness marker in 6.303 seconds. The first v1.00 boot spent
+roughly eight minutes compiling, then remained black with no RSX submissions;
+six SPU workers stayed busy without meaningful I/O, so the process was stopped.
+Sony's cumulative v1.09 package (113,988,368 bytes) was then authenticated from
+the title manifest and matched RPCS3's official update database by size, SHA-1,
+and MD5 before installation. The installed PARAM.SFO reports BLUS30778 version
+01.09, category GD, and required firmware 04.0000. It lives separately under
+RPCS3's portable `dev_hdd0/game/BLUS30778` directory and can be removed without
+altering the disc image. The first v1.09 boot created a distinct executable
+cache but then reproduced the same failure. After cache writes stopped, six SPU
+threads remained near 100%, the progress thread slept with a full bar, process
+I/O showed no storage activity, and no graphics were submitted. RPCS3 ignored
+TERM and required KILL; ES-DE remained running. This rules out the missing title
+update as the cause, while runtime verification remains pending.
+
+On 2026-10-16 an isolated ARMv9 workaround trial rebuilt only Skyrim v1.09
+with RPCS3's title-specific `Use LLVM CPU` set first to `cortex-x1` and then to
+`cortex-a55`. Each target completed 190 title PPU objects and approximately
+59,500 SPU blocks, but both then reproduced six saturated emulation cores, no
+new RSX work, and no meaningful I/O. Each stalled process ignored TERM and
+required KILL; ES-DE remained active. The original `Write Color Buffers`-only
+config and cortex-x3 cache were restored, and all trial caches/logs were
+preserved under `rpcs3-skyrim-cortex-x1-20261016-174853+0300`. See
+`rpcs3-skyrim-llvm-cpu-trial-2026-10-16.md`.
+
+A 2026-10-16 official-source screen found direct RPCS3 Linux ARM64 gameplay
+evidence for God of War HD/Collection, Catherine, Naruto: Ultimate Ninja Storm,
+OutRun Online Arcade, Hatsune Miku: Project DIVA F, and Drakengard 3. All six
+were still `Playable` in RPCS3's platform-neutral live database. They are
+higher-confidence native Armada candidates but remain unverified on this
+Pocket 6. Catherine is the preferred next confidence trial if a lawful dump is
+available; see `rpcs3-linux-arm64-compatibility-screen-2026-10-16.md`.
+
+The initial microphone level test was negative: the Odin 2 route did not
+produce samples on this RP6 installation and was removed. Stock Android was
+then inspected over ADB. A live Sound Recorder
 session selected the bottom built-in mic and the HAL logged `handset-mic`; the
 active QRD mixer file expands that path to `SWR_MIC10`, `DMIC6`, and `DMIC7`
 through DEC0. A separate speaker/back path uses `SWR_MIC6` with DMIC2/DMIC3.
-No test recording was retained. The next Linux step is a reversible test of
-the confirmed handset route after capturing the additional controls' baseline
-values. Suspend/resume, reboot timing, and desktop-first reboot persistence
-remain pending. PlayStation native memory-card persistence is also deferred.
+No test recording was retained.
+
+On 2026-10-15 that next test was completed after a fresh Linux mixer/UCM
+backup. The translated handset route explicitly selects `TX DEC0 MUX =
+SWR_MIC`, selects `SWR_MIC10`, and enables Linux's separate DMIC6/DMIC7 port
+and mixer gates. Short whole-capture statistics initially appeared positive,
+but longer tests that separately inspected the final second disproved that
+interpretation: direct ALSA, PipeWire, and Firefox all receive the same fixed
+startup transient and then zeros. Disabling mmap and omitting the DMIC7 port
+did not change it.
+
+A follow-up source audit found that Android's logical `SWRM_TX3_CH3` name
+cannot be equated directly with Linux's SoundWire master-port number. The live
+`<2 2 3 4>` mapping is consistent with the Linux binding and common upstream
+WCD938x designs, so the proposed DTB change is shelved. Linux uses zero-based
+DMIC port controls but one-based DAPM mixer names. A subsequent nine-variant
+DMIC6/7 port and DMIC6/7/8 mixer matrix reproduced the same fixed first-second
+transient followed by five zero-only seconds in every case, ruling out that
+translation gap. The experimental source and service remain removed, baseline
+controls are restored, and no capture was retained. On 2026-10-16 a separate
+read-only, no-audio root collection captured the complete requested DAPM text
+set without errors. It confirms that the WCD938x DMIC widgets and the static
+`TX_AIF1 -> TX_CODEC_DMA_TX_3 -> MultiMedia3` backend exist. An upstream Armada
+report was submitted on 2026-10-16 as
+[issue #738](https://github.com/armada-os/armada/issues/738); the sanitized
+diagnostic archive is retained locally if maintainers request it. See
+`rp6-microphone-2026-10-15.md`. PlayStation native memory-card persistence is
+also deferred.
+
+On 2026-10-25 Bluetooth-headphone routing was inspected on the live Fedora 44
+Armada session. The paired JLab headset remained connected with its A2DP profile
+active, but PipeWire's configured default was the built-in speaker; newly
+created ES-DE and RetroArch streams therefore both attached to the speaker.
+Making the Bluetooth sink the real default and moving both streams switched the
+running game immediately, without a disconnect or profile change. A reversible
+ES-DE Settings utility now starts `rp6-bluetooth-headphones.service`, connects
+the privately configured paired device, enforces A2DP/default routing, retries
+temporary loss, and restores the prior sink on toggle-off. Its clean stop,
+disconnect, delayed reconnect, A2DP profile, global-default selection, and fresh
+ES-DE stream routing were verified. Owner verification of the new Settings tile
+itself remains pending. The installation rollback is
+`esde-bluetooth-apply-20261025-221405+0200`.
 
 ## Sources revalidated on 2026-10-14
 

@@ -13,6 +13,7 @@ start_timeout_seconds=1800
 fullscreen_script=${HOME}/retroid-pocket-tools/force-steam-game-fullscreen.js
 fullscreen_plugin=rp6SteamGameFullscreen
 fullscreen_guard_loaded=false
+steam_started_by_guard=false
 
 fail() {
     echo "Steam launch guard: $*" >&2
@@ -84,14 +85,46 @@ enable_fullscreen_guard() {
     fi
 }
 
+stop_guard_started_steam() {
+    [[ ${steam_started_by_guard} == true ]] || return 0
+    pgrep -x steam >/dev/null 2>&1 || return 0
+
+    echo 'Steam launch guard: requesting a clean Steam shutdown.'
+    "${steam_command}" -shutdown >/dev/null 2>&1 || true
+    for _ in {1..30}; do
+        pgrep -x steam >/dev/null 2>&1 || return 0
+        sleep 1
+    done
+}
+
+cleanup() {
+    disable_fullscreen_guard
+    stop_guard_started_steam
+}
+
 gameprocess_offset=$(log_size "${gameprocess_log}")
 compat_offset=$(log_size "${compat_log}")
 
-trap disable_fullscreen_guard EXIT
+trap cleanup EXIT
 enable_fullscreen_guard
 
-echo "Steam launch guard: requesting app ${appid}."
-"${steam_command}" "steam://rungameid/${appid}" >/dev/null 2>&1 || true
+if pgrep -x steam >/dev/null 2>&1; then
+    echo "Steam launch guard: requesting app ${appid} from the running client."
+    "${steam_command}" "steam://rungameid/${appid}" >/dev/null 2>&1 || true
+else
+    echo "Steam launch guard: starting Steam silently for app ${appid}."
+    steam_started_by_guard=true
+    nohup "${steam_command}" -silent \
+        "steam://rungameid/${appid}" >/dev/null 2>&1 &
+
+    steam_deadline=$((SECONDS + 120))
+    while ! pgrep -x steam >/dev/null 2>&1; do
+        if (( SECONDS >= steam_deadline )); then
+            fail 'timed out waiting for the Steam client to start'
+        fi
+        sleep 1
+    done
+fi
 
 deadline=$((SECONDS + start_timeout_seconds))
 tracked=false

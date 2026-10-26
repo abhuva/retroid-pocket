@@ -25,6 +25,12 @@ __pycache__/
 # contain game filenames and metadata, and cached artwork can be sizeable.
 /tools/library-inspector/.cache/
 
+# Local Playwright MCP inspection artifacts.
+/.playwright-mcp/
+
+# Disposable local emulator experiments and captured process IDs.
+/.tmp-*
+
 # Private local feedback, captures and editor state
 /monitor-feedback.md
 /screenshots/

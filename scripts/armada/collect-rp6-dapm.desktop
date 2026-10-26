@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Collect Audio Diagnostics
+Comment=Read the RP6 ASoC graph without recording audio
+Icon=audio-input-microphone
+Exec=/var/home/armada/retroid-pocket-tools/collect-rp6-dapm-launcher.sh
+Terminal=false
+StartupNotify=true
+Categories=System;

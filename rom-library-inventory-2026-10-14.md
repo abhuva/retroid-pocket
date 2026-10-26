@@ -4,6 +4,13 @@ This is an aggregate inventory of the local staging copy under `ROMs/`. It does
 not list the complete game library. ROM images remain excluded by `.gitignore`
 and must not be committed.
 
+> Historical-location note (2026-10-17): after this snapshot, the owner moved
+> the canonical full collection to `D:\ROMS` to free workspace-drive space.
+> The repository-local `ROMs\_inbox` remains an intake folder only. The Retroid
+> contains curated deployment subsets and is not the library of record. Counts
+> below describe the dated staging snapshot and have not been recomputed for
+> `D:\ROMS`.
+
 **Status:** Organized and descriptor-validated on 2026-10-14.
 
 ## Current state

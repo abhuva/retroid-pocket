@@ -2,7 +2,10 @@
 param(
     [string] $SshTarget = 'pocket6-linux',
     [int] $Port = 8765,
-    [switch] $UseCachedSnapshot
+    [string] $CanonicalRoot = 'D:\ROMS',
+    [switch] $RefreshOnStart,
+    [switch] $UseCachedSnapshot,
+    [switch] $EnableLibraryChanges
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,9 +13,13 @@ $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $arguments = @(
     (Join-Path $scriptRoot 'server.py'),
     '--ssh-target', $SshTarget,
-    '--port', $Port
+    '--port', $Port,
+    '--canonical-root', $CanonicalRoot
 )
-if ($UseCachedSnapshot) {
-    $arguments += '--no-refresh'
+if ($RefreshOnStart -and -not $UseCachedSnapshot) {
+    $arguments += '--refresh'
+}
+if ($EnableLibraryChanges) {
+    $arguments += '--enable-library-changes'
 }
 & python @arguments

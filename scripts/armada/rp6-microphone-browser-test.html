@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RP6 microphone test</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body {
+      align-items: center;
+      background: #090909;
+      color: #f5f0df;
+      display: flex;
+      justify-content: center;
+      margin: 0;
+      min-height: 100vh;
+    }
+    main { max-width: 900px; padding: 48px; text-align: center; width: 100%; }
+    h1 { color: #e3b341; font-size: 48px; margin: 0 0 24px; }
+    p { font-size: 26px; line-height: 1.4; }
+    #meter {
+      background: #242424;
+      border: 3px solid #e3b341;
+      border-radius: 20px;
+      height: 90px;
+      margin: 36px 0 24px;
+      overflow: hidden;
+    }
+    #level {
+      background: linear-gradient(90deg, #44b86a, #e3b341, #d94b4b);
+      height: 100%;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 80ms linear;
+    }
+    #status { color: #ddd; min-height: 2.8em; }
+    #numbers { color: #e3b341; font-family: monospace; font-size: 24px; }
+    button {
+      background: #e3b341;
+      border: 0;
+      border-radius: 12px;
+      color: #111;
+      font-size: 26px;
+      font-weight: 700;
+      margin: 16px;
+      padding: 16px 28px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Retroid Pocket 6 microphone test</h1>
+    <p id="status">Requesting microphone permission…</p>
+    <div id="meter" aria-label="Live microphone level"><div id="level"></div></div>
+    <p id="numbers">RMS 0.000 · peak 0.000</p>
+    <button id="start" type="button">Start microphone</button>
+    <button id="stop" type="button" disabled>Stop microphone</button>
+    <p>This page runs only on this device at <code>127.0.0.1</code>.
+       It does not save or upload audio.</p>
+  </main>
+  <script>
+    const statusNode = document.querySelector('#status');
+    const levelNode = document.querySelector('#level');
+    const numbersNode = document.querySelector('#numbers');
+    const startButton = document.querySelector('#start');
+    const stopButton = document.querySelector('#stop');
+    let stream;
+    let senderPeer;
+    let receiverPeer;
+    let receiver;
+    let sinkAudio;
+    let animation;
+    let previousEnergy = 0;
+    let previousDuration = 0;
+
+    async function stop() {
+      cancelAnimationFrame(animation);
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      if (senderPeer) senderPeer.close();
+      if (receiverPeer) receiverPeer.close();
+      stream = undefined;
+      senderPeer = undefined;
+      receiverPeer = undefined;
+      receiver = undefined;
+      sinkAudio = undefined;
+      levelNode.style.transform = 'scaleX(0)';
+      numbersNode.textContent = 'RMS 0.000 · peak 0.000';
+      statusNode.textContent = 'Microphone stopped.';
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+
+    async function start() {
+      try {
+        statusNode.textContent = 'Approve Firefox microphone access when prompted.';
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false }
+        });
+        senderPeer = new RTCPeerConnection({ iceServers: [] });
+        receiverPeer = new RTCPeerConnection({ iceServers: [] });
+        senderPeer.onicecandidate = event => {
+          if (event.candidate) receiverPeer.addIceCandidate(event.candidate);
+        };
+        receiverPeer.onicecandidate = event => {
+          if (event.candidate) senderPeer.addIceCandidate(event.candidate);
+        };
+        receiverPeer.ontrack = event => {
+          receiver = event.receiver;
+          sinkAudio = new Audio();
+          sinkAudio.muted = true;
+          sinkAudio.autoplay = true;
+          sinkAudio.srcObject = event.streams[0];
+        };
+        senderPeer.addTrack(stream.getAudioTracks()[0], stream);
+        const offer = await senderPeer.createOffer();
+        await senderPeer.setLocalDescription(offer);
+        await receiverPeer.setRemoteDescription(offer);
+        const answer = await receiverPeer.createAnswer();
+        await receiverPeer.setLocalDescription(answer);
+        await senderPeer.setRemoteDescription(answer);
+
+        const label = stream.getAudioTracks()[0]?.label || 'default input';
+        statusNode.textContent = `Firefox is receiving: ${label}`;
+        startButton.disabled = true;
+        stopButton.disabled = false;
+
+        async function draw() {
+          let rms = 0;
+          let peak = 0;
+          if (receiver) {
+            const stats = await receiver.getStats();
+            for (const report of stats.values()) {
+              if (report.type !== 'inbound-rtp' ||
+                  (report.kind || report.mediaType) !== 'audio') continue;
+              peak = report.audioLevel || 0;
+              if (report.totalAudioEnergy !== undefined &&
+                  report.totalSamplesDuration !== undefined) {
+                const energy = report.totalAudioEnergy - previousEnergy;
+                const duration = report.totalSamplesDuration - previousDuration;
+                if (duration > 0 && energy >= 0) rms = Math.sqrt(energy / duration);
+                previousEnergy = report.totalAudioEnergy;
+                previousDuration = report.totalSamplesDuration;
+              }
+            }
+          }
+          levelNode.style.transform = `scaleX(${Math.min(1, rms * 12)})`;
+          numbersNode.textContent = `RMS ${rms.toFixed(3)} · peak ${peak.toFixed(3)}`;
+          animation = requestAnimationFrame(draw);
+        }
+        draw();
+      } catch (error) {
+        statusNode.textContent = `Microphone unavailable: ${error.name}: ${error.message}`;
+        startButton.disabled = false;
+        stopButton.disabled = true;
+      }
+    }
+
+    startButton.addEventListener('click', start);
+    stopButton.addEventListener('click', stop);
+    window.addEventListener('beforeunload', () => {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+    });
+    start();
+  </script>
+</body>
+</html>
