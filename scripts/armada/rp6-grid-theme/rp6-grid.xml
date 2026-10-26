@@ -9,6 +9,7 @@
         </image>
 
         <carousel name="systemCarousel">
+            <staticImage>./rp6-assets/systemart/${system.theme}.svg</staticImage>
             <unfocusedItemOpacity>0.92</unfocusedItemOpacity>
             <unfocusedItemSaturation>0.88</unfocusedItemSaturation>
             <color>00000000</color>
@@ -62,8 +63,8 @@
         </image>
 
         <image name="selectedGameScreen">
-            <pos>0.5 0.282</pos>
-            <cropSize>0.56 0.315</cropSize>
+            <pos>0.5 0.34</pos>
+            <cropSize>0.66 0.371</cropSize>
             <cropPos>0.5 0.5</cropPos>
             <origin>0.5 0.5</origin>
             <imageType>screenshot, miximage</imageType>
@@ -76,21 +77,11 @@
         </image>
 
         <image name="selectedGameFrame">
-            <pos>0.5 0.282</pos>
-            <size>0.585 0.345</size>
+            <pos>0.5 0.34</pos>
+            <size>0.69 0.40</size>
             <origin>0.5 0.5</origin>
             <path>./rp6-assets/screen-frame.svg</path>
             <zIndex>16</zIndex>
-        </image>
-
-        <image name="gridPanel">
-            <pos>0.018 0.525</pos>
-            <size>0.964 0.42</size>
-            <origin>0 0</origin>
-            <path>${pixelImage}</path>
-            <tile>true</tile>
-            <color>090704A8</color>
-            <zIndex>10</zIndex>
         </image>
 
         <text name="collectionName">
@@ -149,14 +140,14 @@
 
         <carousel name="gamelistCarousel">
             <type>horizontal</type>
-            <pos>0.5 0.55</pos>
-            <size>0.94 0.365</size>
+            <pos>0.5 0.49</pos>
+            <size>0.98 0.46</size>
             <origin>0.5 0</origin>
             <imageType>cover, screenshot</imageType>
-            <maxItemCount>5</maxItemCount>
+            <maxItemCount>7.2</maxItemCount>
             <itemSize>0.154 0.260</itemSize>
-            <itemScale>1.36</itemScale>
-            <itemLinearScale>-0.055 -0.055</itemLinearScale>
+            <itemScale>1.632</itemScale>
+            <itemLinearScale>-0.12 -0.12</itemLinearScale>
             <selectedItemMargins>0.012 0.012</selectedItemMargins>
             <itemStacking>centered</itemStacking>
             <itemVerticalAlignment>center</itemVerticalAlignment>
@@ -179,8 +170,8 @@
         </carousel>
 
         <image name="centerCardFrame">
-            <pos>0.5 0.7325</pos>
-            <size>0.218 0.355</size>
+            <pos>0.5 0.72</pos>
+            <size>0.27 0.445</size>
             <origin>0.5 0.5</origin>
             <path>./rp6-assets/selector.svg</path>
             <zIndex>35</zIndex>

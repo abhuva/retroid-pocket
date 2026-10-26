@@ -34,7 +34,7 @@ BACKUPS = HOME / "retroid-pocket-backups"
 
 SETTING_VALUES = {
     "Theme": ("string", THEME_NAME),
-    "ThemeVariant": ("string", "rp6Grid"),
+    "ThemeVariant": ("string", "rp6Stage"),
     "ThemeColorScheme": ("string", "dark"),
     "ThemeFontSize": ("string", "medium"),
     "ThemeAspectRatio": ("string", "automatic"),
@@ -46,7 +46,11 @@ SETTING_VALUES = {
 
 CAPABILITY_BLOCK = """
     <variant name="rp6Grid">
-        <label>Retroid 1x5 cover carousel</label>
+        <label>Retroid seven-cover carousel</label>
+        <selectable>true</selectable>
+    </variant>
+    <variant name="rp6Stage">
+        <label>Retroid reflective stage</label>
         <selectable>true</selectable>
     </variant>
 """
@@ -54,6 +58,10 @@ CAPABILITY_BLOCK = """
 THEME_BLOCK = """
     <variant name="rp6Grid">
         <include>./rp6-grid.xml</include>
+    </variant>
+    <variant name="rp6Stage">
+        <include>./rp6-grid.xml</include>
+        <include>./rp6-stage.xml</include>
     </variant>
 """
 
@@ -171,12 +179,20 @@ def apply() -> int:
             raise UserError(f"Missing base theme file: {required}")
     for required in (
         OVERLAY / "rp6-grid.xml",
+        OVERLAY / "rp6-stage.xml",
         OVERLAY / "rp6-assets" / "l1.svg",
         OVERLAY / "rp6-assets" / "r1.svg",
         OVERLAY / "rp6-assets" / "background.svg",
         OVERLAY / "rp6-assets" / "screen-frame.svg",
         OVERLAY / "rp6-assets" / "tile.svg",
         OVERLAY / "rp6-assets" / "selector.svg",
+        OVERLAY / "rp6-assets" / "stage-background.svg",
+        OVERLAY / "rp6-assets" / "stage-floor-glaze.svg",
+        OVERLAY / "rp6-assets" / "stage-screen-frame.svg",
+        OVERLAY / "rp6-assets" / "stage-selector.svg",
+        OVERLAY / "rp6-assets" / "stage-selected-reflection-shade.svg",
+        OVERLAY / "rp6-assets" / "systemart" / "auto-favorites.svg",
+        OVERLAY / "rp6-assets" / "systemart" / "auto-lastplayed.svg",
     ):
         if not required.is_file():
             raise UserError(f"Missing theme overlay file: {required}")
@@ -189,6 +205,7 @@ def apply() -> int:
             shutil.rmtree(staged)
         shutil.copytree(BASE_THEME, staged)
         shutil.copy2(OVERLAY / "rp6-grid.xml", staged / "rp6-grid.xml")
+        shutil.copy2(OVERLAY / "rp6-stage.xml", staged / "rp6-stage.xml")
         shutil.copytree(OVERLAY / "rp6-assets", staged / "rp6-assets")
 
         capabilities = staged / "capabilities.xml"
@@ -201,6 +218,7 @@ def apply() -> int:
         ET.parse(capabilities)
         ET.parse(theme)
         ET.parse(staged / "rp6-grid.xml")
+        ET.parse(staged / "rp6-stage.xml")
 
         if TARGET.exists():
             shutil.rmtree(TARGET)
@@ -217,7 +235,7 @@ def apply() -> int:
 
     print(f"Backup: {backup}")
     print(f"Installed theme: {TARGET}")
-    print("Selected the Retroid 1x5 cover carousel variant")
+    print("Selected the Retroid reflective stage variant")
     return 0
 
 
@@ -237,12 +255,20 @@ def status() -> int:
         TARGET / "theme.xml",
         TARGET / "capabilities.xml",
         TARGET / "rp6-grid.xml",
+        TARGET / "rp6-stage.xml",
         TARGET / "rp6-assets" / "l1.svg",
         TARGET / "rp6-assets" / "r1.svg",
         TARGET / "rp6-assets" / "background.svg",
         TARGET / "rp6-assets" / "screen-frame.svg",
         TARGET / "rp6-assets" / "tile.svg",
         TARGET / "rp6-assets" / "selector.svg",
+        TARGET / "rp6-assets" / "stage-background.svg",
+        TARGET / "rp6-assets" / "stage-floor-glaze.svg",
+        TARGET / "rp6-assets" / "stage-screen-frame.svg",
+        TARGET / "rp6-assets" / "stage-selector.svg",
+        TARGET / "rp6-assets" / "stage-selected-reflection-shade.svg",
+        TARGET / "rp6-assets" / "systemart" / "auto-favorites.svg",
+        TARGET / "rp6-assets" / "systemart" / "auto-lastplayed.svg",
     ):
         if not required.is_file():
             problems.append(f"missing theme file: {required}")
@@ -251,6 +277,7 @@ def status() -> int:
             ET.parse(TARGET / "theme.xml")
             ET.parse(TARGET / "capabilities.xml")
             ET.parse(TARGET / "rp6-grid.xml")
+            ET.parse(TARGET / "rp6-stage.xml")
         except (OSError, ET.ParseError) as exc:
             problems.append(f"theme XML error: {exc}")
     print(f"ES-DE running: {'yes' if esde_running() else 'no'}")

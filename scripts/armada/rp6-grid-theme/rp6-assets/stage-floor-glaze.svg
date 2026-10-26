@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 572" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.02"/>
+      <stop offset="0.30" stop-color="#000000" stop-opacity="0.08"/>
+      <stop offset="0.72" stop-color="#000000" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d5319" stop-opacity="0"/>
+      <stop offset="0.18" stop-color="#b98531" stop-opacity="0.16"/>
+      <stop offset="0.50" stop-color="#f0ce7d" stop-opacity="0.34"/>
+      <stop offset="0.82" stop-color="#b98531" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#7d5319" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="50%" cy="23%" r="62%">
+      <stop offset="0" stop-color="#efbd62" stop-opacity="0.055"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="572" fill="url(#pool)"/>
+  <path d="M0 178H1920" stroke="#b98531" stroke-opacity="0.055" stroke-width="2"/>
+  <path d="M0 309H1920" stroke="#d6a74e" stroke-opacity="0.075" stroke-width="2"/>
+  <path d="M0 378H1920" stroke="url(#goldLine)" stroke-width="3"/>
+  <path d="M0 496H1920" stroke="#b98531" stroke-opacity="0.045" stroke-width="2"/>
+  <path d="M256 572L782 0M1664 572L1138 0" stroke="#c6953d" stroke-opacity="0.028" stroke-width="2"/>
+  <rect width="1920" height="572" fill="url(#shade)"/>
+</svg>

@@ -1,0 +1,188 @@
+<theme>
+    <!--
+        Collection game browser only. The system/home view is inherited from
+        rp6-grid.xml so the home carousel remains unchanged for its own pass.
+    -->
+    <view name="gamelist">
+        <!-- Reclaim the stock bottom help strip for the media stage. -->
+        <helpsystem name="help">
+            <scope>none</scope>
+        </helpsystem>
+        <image name="helpsystemPanel">
+            <visible>false</visible>
+        </image>
+
+        <image name="polishedBackground">
+            <pos>0 0</pos>
+            <size>1 1</size>
+            <origin>0 0</origin>
+            <path>./rp6-assets/stage-background.svg</path>
+            <zIndex>1</zIndex>
+        </image>
+
+        <!-- A faint live mirror of the selected screenshot beneath the wall. -->
+        <image name="selectedGameReflection">
+            <pos>0.5 0.57</pos>
+            <cropSize>0.60 0.45</cropSize>
+            <cropPos>0.5 0.5</cropPos>
+            <origin>0.5 0</origin>
+            <imageType>screenshot, miximage</imageType>
+            <flipVertical>true</flipVertical>
+            <interpolation>linear</interpolation>
+            <saturation>0.72</saturation>
+            <brightness>-0.32</brightness>
+            <color>FFFFFF2E</color>
+            <colorEnd>FFFFFF00</colorEnd>
+            <gradientType>vertical</gradientType>
+            <scrollFadeIn>true</scrollFadeIn>
+            <zIndex>5</zIndex>
+        </image>
+
+        <!-- Adds glass shading and fine floor seams above the screen mirror. -->
+        <image name="stageFloorGlaze">
+            <pos>0 0.55</pos>
+            <size>1 0.45</size>
+            <origin>0 0</origin>
+            <path>./rp6-assets/stage-floor-glaze.svg</path>
+            <zIndex>7</zIndex>
+        </image>
+
+        <image name="selectedGameScreen">
+            <pos>0.5 0.345</pos>
+            <cropSize>0.60 0.45</cropSize>
+            <cropPos>0.5 0.5</cropPos>
+            <origin>0.5 0.5</origin>
+            <imageType>screenshot, miximage</imageType>
+            <interpolation>linear</interpolation>
+            <saturation>1</saturation>
+            <brightness>-0.04</brightness>
+            <opacity>1</opacity>
+            <scrollFadeIn>true</scrollFadeIn>
+            <zIndex>15</zIndex>
+        </image>
+
+        <image name="selectedGameFrame">
+            <pos>0.5 0.345</pos>
+            <size>0.63 0.48</size>
+            <origin>0.5 0.5</origin>
+            <path>./rp6-assets/stage-screen-frame.svg</path>
+            <zIndex>16</zIndex>
+        </image>
+
+        <!--
+            This selected-cover rim uses the cover texture itself as an
+            aspect-ratio-preserving silhouette. Anchoring it at the shared
+            floor baseline keeps square, short and tall artwork attached to
+            the highlight without stretching any media.
+        -->
+        <image name="selectedCoverRim">
+            <visible>false</visible>
+            <pos>0.5 0.90</pos>
+            <maxSize>0.164 0.407</maxSize>
+            <origin>0.5 1</origin>
+            <imageType>cover, screenshot</imageType>
+            <interpolation>linear</interpolation>
+            <saturation>0</saturation>
+            <brightness>2</brightness>
+            <color>D9B86CFF</color>
+            <scrollFadeIn>true</scrollFadeIn>
+            <zIndex>29</zIndex>
+        </image>
+
+        <text name="collectionName">
+            <pos>0.025 0.019</pos>
+            <size>0.25 0.028</size>
+            <text>${system.fullName}</text>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.018</fontSize>
+            <color>D7AE58FF</color>
+            <letterCase>uppercase</letterCase>
+            <horizontalAlignment>left</horizontalAlignment>
+            <verticalAlignment>center</verticalAlignment>
+            <zIndex>50</zIndex>
+        </text>
+
+        <!-- Disable the inherited corner title from rp6Grid. -->
+        <text name="gameName">
+            <visible>false</visible>
+        </text>
+
+        <!-- Prefer scraped title/logo art, centered over the top of the screen. -->
+        <image name="selectedGameTitle">
+            <pos>0.5 0.16</pos>
+            <maxSize>0.768 0.252</maxSize>
+            <origin>0.5 0.5</origin>
+            <imageType>marquee</imageType>
+            <interpolation>linear</interpolation>
+            <scrollFadeIn>true</scrollFadeIn>
+            <zIndex>50</zIndex>
+        </image>
+
+        <text name="pageHint">
+            <visible>false</visible>
+            <pos>0.79 0.962</pos>
+            <size>0.185 0.024</size>
+            <text>UP/DOWN  &#183;  JUMP 5</text>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.014</fontSize>
+            <horizontalAlignment>right</horizontalAlignment>
+            <verticalAlignment>center</verticalAlignment>
+            <color>A98A4BCC</color>
+            <zIndex>50</zIndex>
+        </text>
+
+        <carousel name="gamelistCarousel">
+            <type>horizontal</type>
+            <pos>0.5 0.35</pos>
+            <size>0.99 1.10</size>
+            <origin>0.5 0</origin>
+            <imageType>cover, screenshot</imageType>
+            <maxItemCount>7.15</maxItemCount>
+            <itemSize>0.095 0.235</itemSize>
+            <itemScale>1.68</itemScale>
+            <itemLinearScale>-0.10 -0.10</itemLinearScale>
+            <selectedItemMargins>0.014 0.014</selectedItemMargins>
+            <itemStacking>centered</itemStacking>
+            <itemVerticalAlignment>center</itemVerticalAlignment>
+            <!-- Align the selected cover and its reflection to the 0.90 floor line. -->
+            <verticalOffset>-0.073</verticalOffset>
+            <itemTransitions>animate</itemTransitions>
+            <unfocusedItemOpacity>0.90</unfocusedItemOpacity>
+            <unfocusedItemSaturation>0.82</unfocusedItemSaturation>
+            <unfocusedItemDimming>0.76</unfocusedItemDimming>
+            <imageFit>contain</imageFit>
+            <imageInterpolation>linear</imageInterpolation>
+            <imageCornerRadius>0.0015</imageCornerRadius>
+            <reflections>true</reflections>
+            <reflectionsOpacity>0.24</reflectionsOpacity>
+            <reflectionsFalloff>2.45</reflectionsFalloff>
+            <color>00000000</color>
+            <textRelativeScale>0.78</textRelativeScale>
+            <textColor>F6EBCFFF</textColor>
+            <textBackgroundColor>080604E8</textBackgroundColor>
+            <fontPath>${secondaryFont}</fontPath>
+            <fontSize>0.023</fontSize>
+            <letterCase>none</letterCase>
+            <lineSpacing>1.12</lineSpacing>
+            <zIndex>30</zIndex>
+        </carousel>
+
+        <!-- The older fixed-aspect focus frame cannot fit square/short box art. -->
+        <image name="centerCardFrame">
+            <visible>false</visible>
+        </image>
+
+        <!-- Attenuate only the selected cover's reflection, not the side row. -->
+        <image name="selectedReflectionShade">
+            <pos>0.5 0.899</pos>
+            <size>0.205 0.181</size>
+            <origin>0.5 0</origin>
+            <path>./rp6-assets/stage-selected-reflection-shade.svg</path>
+            <zIndex>31</zIndex>
+        </image>
+
+        <badges name="badges">
+            <visible>false</visible>
+        </badges>
+    </view>
+</theme>
