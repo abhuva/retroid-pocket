@@ -130,6 +130,13 @@ Post-fix verification used the offline test and Bash syntax checks.
 No installer was rerun on the live device.
 These changes affect the workspace scripts for future installations.
 
+The public PR review also covered numeric global-option flags, relative
+profile paths, game-specific PSP rollback and upgrade ordering. Follow-up
+offline tests checked both `1` and `true`, rejection of ambiguous paths,
+and Beetle defaults before downloads. A conflicting asset backup and a
+simulated failure of the last PPSSPP core rename both left the previous
+pair intact. A subsequent successful retry installed the intended pair.
+
 ## Recovery
 
 Private checkpoint `~/retroid-pocket-backups/emu-enhance-20261221` and
@@ -162,7 +169,10 @@ directory. Preserve newer metadata, saves and play history when merging.
 
 1. For a demanding PSP title, save a game-specific 1440x816 override
    under Select+X, Core Options, Manage Core Options. For full rollback,
-   restore 480x272 in `config/PPSSPP/PPSSPP.opt`.
+   restore 480x272 in `config/PPSSPP/PPSSPP.opt`. For each game with an
+   override, set the same resolution in its game-specific options too.
+   If the override only changed resolution, remove that override via
+   Manage Core Options so the game inherits the core default.
 2. To undo PS1 or NES selection, remove only its added system block in
    `~/ES-DE/custom_systems/es_systems.xml`. For PS1, reconcile newer
    `saves/Beetle PSX HW` cards with `saves/Beetle PSX` by title first.

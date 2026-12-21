@@ -37,6 +37,14 @@ curl() {
         shift
     done
     base=${url##*/}
+    if [[ $base == mednafen_psx*_libretro.so.zip ]]; then
+        local core='Beetle PSX' prefix=beetle_psx
+        if [[ $base == mednafen_psx_hw* ]]; then
+            core='Beetle PSX HW'
+            prefix=beetle_psx_hw
+        fi
+        grep -Fqx "${prefix}_skip_bios = \"enabled\"" "$opts/$core/$core.opt"
+    fi
     case "$base" in
         es_systems.xml|es_find_rules.xml) echo '<seed/>' > "$dest" ;;
         *.zip)
@@ -88,9 +96,9 @@ grep -Fxq 'custom systems' "$xml"
 grep -Fxq 'custom rules' "$rules"
 grep -Fxq 'custom launcher' "$entry"
 
-run_retroarch
 root="$HOME/.var/app/org.libretro.RetroArch/config/retroarch"
 opts="$root/config"
+run_retroarch
 psp="$opts/PPSSPP/PPSSPP.opt"
 hw="$opts/Beetle PSX HW/Beetle PSX HW"
 bsnes="$opts/bsnes/bsnes.opt"
@@ -111,6 +119,42 @@ sha256sum "$psp" "$hw.opt" "$bsnes" "$opts/Beetle PSX HW/sample.opt" \
     "$root/saves/Beetle PSX HW/sample.srm" "${cores[@]}" > "$work/check.sha256"
 run_retroarch
 sha256sum --check --quiet "$work/check.sha256"
+
+# Neither a conflicting backup nor a failed final rename may mix versions.
+core="$root/cores/ppsspp_libretro.so"
+assets="$root/system/PPSSPP"
+mv "$core" "$work/current-core"
+mv "$assets" "$work/current-assets"
+printf 'old core\n' > "$core"
+mkdir -p "$assets" "$assets.before-rp6-frontend-trial"
+printf 'old assets\n' > "$assets/old"
+printf 'existing backup\n' > "$assets.before-rp6-frontend-trial/keep"
+expect_pair_failure() {
+    set +e
+    run_retroarch 2> "$work/pair-error.log"
+    local status=$?
+    set -e
+    [[ $status != 0 ]]
+    grep -Fq "$1" "$work/pair-error.log"
+    grep -Fxq 'old core' "$core"
+    grep -Fxq 'old assets' "$assets/old"
+}
+expect_pair_failure 'backup already exists'
+grep -Fxq 'existing backup' "$assets.before-rp6-frontend-trial/keep"
+mv "$assets.before-rp6-frontend-trial" "$work/existing-backup"
+mv() {
+    if [[ ${!#} == "$core" ]]; then
+        echo 'simulated core rename failure' >&2
+        return 1
+    fi
+    command mv "$@"
+}
+expect_pair_failure 'simulated core rename failure'
+unset -f mv
+run_retroarch
+cmp "$work/current-core" "$core"
+cmp "$work/current-assets/ppge_atlas.zim" "$assets/ppge_atlas.zim"
+grep -Fxq 'old assets' "$assets.before-rp6-frontend-trial/old"
 
 # A disabled or missing Skip BIOS must stop an OpenBIOS upgrade before
 # Flatpak or a core is touched. An unrelated .bin is not PS1 firmware.
@@ -159,4 +203,9 @@ expect_boot_guard 'beetle_psx_skip_bios'
 grep -Fq 'shared options.cfg' "$work/stopped.log"
 grep -Fqx 'beetle_psx_skip_bios = "disabled"' "$HOME/shared options.cfg"
 grep -Fqx 'beetle_psx_skip_bios = "enabled"' "$soft"
+sed -i 's/global_core_options = "true"/global_core_options = "1"/' "$root/retroarch.cfg"
+expect_boot_guard 'beetle_psx_skip_bios'
+grep -Fq 'shared options.cfg' "$work/stopped.log"
+sed -i 's|~/shared options.cfg|relative.cfg|' "$root/retroarch.cfg"
+expect_boot_guard 'core_options_path'
 echo 'Emulator profile checks passed.'

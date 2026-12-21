@@ -60,3 +60,6 @@ jobs:
           printf 'beetle_psx_hw_skip_bios = "disabled"\n' > "$HOME/inherited.cfg"
           check_guard beetle_psx_hw_skip_bios
           test ! -e "$dir/config/Beetle PSX HW/Beetle PSX HW.opt"
+          printf 'global_core_options = "1"\n' >> "$dir/retroarch.cfg"
+          printf 'beetle_psx_skip_bios = "disabled"\n' >> "$HOME/inherited.cfg"
+          check_guard beetle_psx_skip_bios

@@ -22,7 +22,20 @@ ppsspp_assets_sha256=d810b1020a2772787e764dedaccbb7d77ec71a03b4ed2cf733dbb3f0c8e
 
 temporary_files=()
 temporary_dirs=()
+pending_core=
+pending_assets=
+restore_assets=
 cleanup() {
+    # While the core is still staged, undo any interrupted assets swap.
+    # Both staging paths are on the same filesystem as their targets.
+    if [[ -n $pending_assets && ( -e $pending_assets || -e $pending_core ) ]]; then
+        if [[ ! -e $pending_assets && -d $assets_dir ]]; then
+            mv -T -- "$assets_dir" "$pending_assets" || return 1
+        fi
+        if [[ -n $restore_assets && -d $restore_assets && ! -e $assets_dir ]]; then
+            mv -T -- "$restore_assets" "$assets_dir" || return 1
+        fi
+    fi
     if ((${#temporary_files[@]})); then
         rm -f -- "${temporary_files[@]}"
     fi
@@ -31,10 +44,8 @@ cleanup() {
     fi
 }
 
-install_verified_ppsspp_assets() {
+prepare_ppsspp_assets() {
     local expected_sha256=$1
-    local system_dir=${config_dir}/system
-    local assets_dir=${system_dir}/PPSSPP
     local marker=${assets_dir}/.rp6-assets-archive-sha256
     local assets_backup=${assets_dir}.before-rp6-frontend-trial
     local archive
@@ -48,8 +59,9 @@ install_verified_ppsspp_assets() {
     fi
 
     archive=$(mktemp --tmpdir 'PPSSPP-assets.XXXXXX.zip')
-    staging=$(mktemp -d --tmpdir 'PPSSPP-assets.XXXXXX')
     temporary_files+=("${archive}")
+    mkdir -p -- "$system_dir"
+    staging=$(mktemp -d "$system_dir/.PPSSPP-assets.XXXXXX")
     temporary_dirs+=("${staging}")
 
     curl --proto '=https' --tlsv1.2 --fail --location \
@@ -72,16 +84,15 @@ install_verified_ppsspp_assets() {
     printf '%s\n' "${expected_sha256}" \
         >"${staging}/PPSSPP/.rp6-assets-archive-sha256"
 
-    install -d -m 0755 "${system_dir}"
     if [[ -e ${assets_dir} ]]; then
-        if [[ -e ${assets_backup} ]]; then
+        if [[ -e ${assets_backup} || -L ${assets_backup} ]]; then
             printf 'PPSSPP assets differ and backup already exists: %s\n' \
                 "${assets_backup}" >&2
             return 1
         fi
-        mv -- "${assets_dir}" "${assets_backup}"
+        restore_assets=$assets_backup
     fi
-    mv -- "${staging}/PPSSPP" "${assets_dir}"
+    pending_assets=$staging/PPSSPP
 }
 trap cleanup EXIT
 
@@ -105,7 +116,8 @@ set_string_option_in_file() {
     fi
 }
 
-install_verified_core() {
+prepare_verified_core() {
+    pending_core=
     local core_name=$1
     local expected_sha256=$2
     local core_dir=${config_dir}/cores
@@ -135,7 +147,32 @@ install_verified_core() {
     if [[ -f ${core_file} && ! -e ${core_backup} ]]; then
         install -m 0755 "${core_file}" "${core_backup}"
     fi
-    install -m 0755 "${extracted}" "${core_file}"
+    pending_core=$(mktemp "$core_dir/.$core_name.XXXXXX")
+    temporary_files+=("$pending_core")
+    install -m 0755 "$extracted" "$pending_core"
+}
+
+install_verified_core() {
+    prepare_verified_core "$@"
+    if [[ -n $pending_core ]]; then
+        mv -fT -- "$pending_core" "$core_dir/$1"
+    fi
+}
+
+install_ppsspp_pair() {
+    # Validate both downloads and any backup conflict before publishing either.
+    assets_dir=$system_dir/PPSSPP
+    prepare_verified_core ppsspp_libretro.so "$ppsspp_sha256"
+    prepare_ppsspp_assets "$ppsspp_assets_sha256"
+    if [[ -n $restore_assets ]]; then
+        mv -T -- "$assets_dir" "$restore_assets"
+    fi
+    if [[ -n $pending_assets ]]; then
+        mv -T -- "$pending_assets" "$assets_dir"
+    fi
+    if [[ -n $pending_core ]]; then
+        mv -fT -- "$pending_core" "$core_dir/ppsspp_libretro.so"
+    fi
 }
 
 config_dir=${HOME}/.var/app/${ref}/config/retroarch
@@ -160,17 +197,20 @@ profile_path() {
         ""|default) printf '%s\n' "$2" ;;
         "~/"*) printf '%s/%s\n' "$HOME" "${1:2}" ;;
         /*) printf '%s\n' "$1" ;;
-        *) printf '%s/%s\n' "$config_dir" "$1" ;;
+        *)
+            # Flatpak's launch directory can differ from this shell's cwd.
+            printf 'Use an absolute or ~/ path for %s before installing.\n' "$3" >&2
+            return 1 ;;
     esac
 }
 
 # RetroArch 1.22.2 inherits global options until a per-core file exists.
 # Keep inherited options active until RetroArch writes the core's own file.
 global_path=$(read_setting "$config_file" core_options_path)
-global_options=$(profile_path "$global_path" "$config_dir/retroarch-core-options.cfg")
+global_options=$(profile_path "$global_path" "$config_dir/retroarch-core-options.cfg" core_options_path)
 global_only=$(read_setting "$config_file" global_core_options)
-options_dir=$(profile_path "$(read_setting "$config_file" rgui_config_directory)" "$config_dir/config")
-system_dir=$(profile_path "$(read_setting "$config_file" system_directory)" "$config_dir/system")
+options_dir=$(profile_path "$(read_setting "$config_file" rgui_config_directory)" "$config_dir/config" rgui_config_directory)
+system_dir=$(profile_path "$(read_setting "$config_file" system_directory)" "$config_dir/system" system_directory)
 beetle_options="$options_dir/Beetle PSX/Beetle PSX.opt"
 hw_dir="$options_dir/Beetle PSX HW"
 hw_opts="$hw_dir/Beetle PSX HW.opt"
@@ -180,7 +220,7 @@ ppsspp_options="$ppsspp_config_dir/PPSSPP.opt"
 ppsspp_override="$ppsspp_config_dir/PPSSPP.cfg"
 
 inherits_options() {
-    [[ $global_only == true ]] && return 0
+    [[ $global_only == true || $global_only == 1 ]] && return 0
     [[ ! -e $1 && -f $global_options ]] || return 1
     # The software core's prefix also starts every HW key.
     awk -v prefix="$2" '
@@ -262,24 +302,6 @@ set_string_option quit_press_twice false
 set_string_option video_fullscreen true
 set_string_option video_windowed_fullscreen true
 
-# ES-DE's default Game Boy/Game Boy Color, NES, SNES, Mega Drive, GBA, N64,
-# PlayStation, and PSP commands expect these cores. The "latest" URLs are intentionally
-# fail-closed with the observed binary digests; revalidate and update a digest
-# before accepting a newer nightly.
-core_dir=${config_dir}/cores
-install_verified_core gambatte_libretro.so "${gambatte_sha256}"
-install_verified_core mesen_libretro.so "${mesen_sha256}"
-install_verified_core mesen2_libretro.so "${mesen2_sha256}"
-install_verified_core bsnes_libretro.so "${bsnes_sha256}"
-install_verified_core mednafen_psx_hw_libretro.so "${beetle_hw_sha256}"
-install_verified_core snes9x_libretro.so "${snes9x_sha256}"
-install_verified_core genesis_plus_gx_libretro.so "${genesis_plus_gx_sha256}"
-install_verified_core mgba_libretro.so "${mgba_sha256}"
-install_verified_core parallel_n64_libretro.so "${parallel_n64_sha256}"
-install_verified_core mednafen_psx_libretro.so "${beetle_psx_sha256}"
-install_verified_core ppsspp_libretro.so "${ppsspp_sha256}"
-install_verified_ppsspp_assets "${ppsspp_assets_sha256}"
-
 # The 2026-12-20 Beetle PSX build stalls during OpenBIOS startup on this RP6.
 # Set the working default for new profiles. Preserve existing per-user choices.
 if [[ ! -e $beetle_options ]] && ! inherits_options "$beetle_options" beetle_psx_; then
@@ -320,6 +342,23 @@ if ! inherits_options "$ppsspp_options" ppsspp_; then
     set_string_option_in_file "$ppsspp_options" ppsspp_backend vulkan
 fi
 set_string_option_in_file "${ppsspp_override}" video_driver vulkan
+
+# ES-DE's default Game Boy/Game Boy Color, NES, SNES, Mega Drive, GBA, N64,
+# PlayStation, and PSP commands expect these cores. The "latest" URLs are intentionally
+# fail-closed with the observed binary digests; revalidate and update a digest
+# before accepting a newer nightly.
+core_dir=${config_dir}/cores
+install_verified_core gambatte_libretro.so "${gambatte_sha256}"
+install_verified_core mesen_libretro.so "${mesen_sha256}"
+install_verified_core mesen2_libretro.so "${mesen2_sha256}"
+install_verified_core bsnes_libretro.so "${bsnes_sha256}"
+install_verified_core mednafen_psx_hw_libretro.so "${beetle_hw_sha256}"
+install_verified_core snes9x_libretro.so "${snes9x_sha256}"
+install_verified_core genesis_plus_gx_libretro.so "${genesis_plus_gx_sha256}"
+install_verified_core mgba_libretro.so "${mgba_sha256}"
+install_verified_core parallel_n64_libretro.so "${parallel_n64_sha256}"
+install_verified_core mednafen_psx_libretro.so "${beetle_psx_sha256}"
+install_ppsspp_pair
 
 flatpak run "${ref}" --version
 printf 'Verified cores:\n'

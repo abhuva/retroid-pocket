@@ -430,6 +430,16 @@ in Core Options after restoring an older profile. These trial installers
 can also change controller settings and global RetroArch hotkeys.
 The targeted update did not run them.
 
+The installer accepts absolute and `~/` profile paths. A relative path
+depends on the frontend's working directory, so the preflight stops
+instead of guessing. Use an unambiguous path to the same options file.
+New Beetle boot defaults are written before installing replacement cores.
+PPSSPP stages both core and assets before switching. If the original
+asset backup already exists and new assets are needed, verify and archive
+that backup separately before retrying. A failed core rename rolls back
+the asset swap. Close RetroArch before installation and keep a separate
+checkpoint for power loss or a forced stop.
+
 Run `bash scripts/armada/test-emulator-profiles.sh` from the PC workspace
 with Git Bash for the offline profile checks. The optional argument is the
 parent of the private `emu-update-20261221` and `emu-enhance-20261221`
