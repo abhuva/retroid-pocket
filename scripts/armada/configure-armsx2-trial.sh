@@ -80,6 +80,7 @@ fi
 
 set_ini_value UI SetupWizardIncomplete false
 set_ini_value UI StartFullscreen true
+set_ini_value UI DoubleClickTogglesFullscreen false
 set_ini_value UI HideMainWindowWhenRunning true
 set_ini_value UI ConfirmShutdown false
 set_ini_value Filenames BIOS ps2-bios.bin

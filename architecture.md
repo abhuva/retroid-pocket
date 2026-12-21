@@ -268,8 +268,22 @@ draft publisher described above.
   initialized, Distrobox has no containers, and there are no Flatpak apps.
 - The initial inspection found no Linux frontend or emulators. Later on
   2026-10-14, a user-scoped trial installed ES-DE 3.5.0, ARMSX2
-  nightly-20261011, and RetroArch 1.22.2. Armada's custom ES-DE mappings are
-  present. ES-DE completed first startup with the Freedreno FD740 OpenGL
+  nightly-20261011, and RetroArch 1.22.2. ARMSX2 was subsequently updated to
+  stable 2.9 on 2026-10-27 and 3.0.4 on 2026-12-21. The latter update
+  also replaced all eight Libretro cores and refreshed PPSSPP assets.
+  Beetle PSX now skips the OpenBIOS boot animation to avoid a black screen.
+  See [the update record](emulator-update-2026-12-21.md).
+  The subsequent [profile deployment](emulator-profiles-2026-12-21.md)
+  added three ARM64 cores, bringing the installed count to eleven.
+  Custom Linux ARM system commands select Beetle PSX HW and Mesen 2.
+  SNES uses per-game bsnes metadata for three titles. Keep per-game
+  emulator selection enabled and preserve these commands during rebuilds.
+  RetroArch sorts saves by core. The 11 HW memory cards were copied once
+  and now evolve separately. PPSSPP and Beetle PSX HW have Vulkan overrides.
+  Four ARMSX2 serial/CRC profiles set the GS multiplier without changing
+  global rendering, blending or touch settings.
+  Armada's custom ES-DE mappings are present. ES-DE
+  completed first startup with the Freedreno FD740 OpenGL
   renderer at 1920x1080/120 Hz, detected both playback devices, and parsed the
   custom mappings. Representative Game Boy, Game Boy Color, NES, SNES, Mega
   Drive, GBA, N64, PlayStation, PSP, and PS2 workflows subsequently passed.

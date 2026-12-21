@@ -261,18 +261,29 @@ transient.
 
 ## ES-DE and PS2 trial
 
+On December 21, 2026 ARMSX2 3.0.4 was set to ignore double taps for
+fullscreen switching. The global `[UI]` entry in
+`~/.config/ARMSX2/inis/PCSX2.ini` is `DoubleClickTogglesFullscreen = false`.
+The configurator retains this choice. StartFullscreen, Alt+Enter and the
+controller exit chord are unchanged. The isolated `-testconfig` check passed
+with the session's Wayland display. Physical touch was not tested.
+To undo, close ARMSX2 and change only that entry to true. The prior INI and
+configurator are under `~/retroid-pocket-backups/armsx2-doubletap-20261221`.
+
 `install-emulation-trial.sh` installs pinned official ARM64 releases in the
 user's home without changing the bootc image:
 
 - ES-DE 3.5.0 from the official ES-DE GitLab package;
-- ARMSX2 nightly-20261011 from the official ARMSX2 GitHub release, verified
-  against its published SHA-256 digest;
+- ARMSX2 3.0.4 for Linux ARM64 from the official ARMSX2 GitHub
+  release, verified against its published SHA-256 digest;
 - Armada's ES-DE mappings pinned to the inspected upstream commit;
 - desktop entries and an empty `~/ROMs/ps2` directory.
 
-It does not copy ROMs, BIOS files, saves, or Steam shortcuts. Existing files
-with the two destination AppImage names or Armada mapping names are replaced,
-so inspect those paths before rerunning it on a configured installation.
+It does not copy ROMs, BIOS files, saves, or Steam shortcuts. The current
+workspace script preserves existing ES-DE mapping files and the selected
+ES-DE desktop entry. It still replaces both destination AppImages and the
+ARMSX2 desktop entry. Check those paths before a rerun. Older copies also
+replace ES-DE mappings and the desktop entry, including custom selections.
 
 `configure-armsx2-trial.sh` configures ARMSX2 after its `-testconfig` mode has
 created `~/.config/ARMSX2` and an owner-provided, validated 4 MiB BIOS has been
@@ -395,11 +406,48 @@ the user's Flatpak installation, grants access to the Armada home/removable
 media, supplies Armada's missing Linux ARM64 core-updater URL, and installs the
 verified Gambatte, Mesen, Snes9x, Genesis Plus GX, mGBA, ParaLLEl N64, Beetle
 PSX, and PPSSPP cores required by ES-DE's default mappings for the staged
-systems. It also applies the tested Pocket 6 fullscreen and InputPlumber
+systems. It also installs Beetle PSX HW, Mesen 2 and bsnes. Fresh profiles
+get the tested hardware renderer, PSP and HD Mode 7 defaults. Restoring
+the [ES-DE choices and game profiles](../../emulator-profiles-2026-12-21.md)
+and copying current PS1 memory cards are separate steps. The installer
+also applies the tested Pocket 6 fullscreen and InputPlumber
 controller settings. Without an owner-provided PlayStation BIOS, Beetle PSX
 uses OpenBIOS, which may have lower compatibility than verified original
 firmware. PPSSPP needs no BIOS, but it does require helper assets; the script
 installs Libretro's verified `PPSSPP.zip` system-file package.
+The December 20 core pins require Skip BIOS enabled with the built-in
+OpenBIOS on the tested RP6. The installer initializes this for new profiles.
+For existing Beetle profiles on a system without recognized PS1 firmware,
+the installer stops before making changes if Skip BIOS is missing or off.
+Close RetroArch, back up the named options file and enable the indicated
+key for OpenBIOS. Check any per-game overrides separately. A recognized
+external firmware filename alone cannot establish compatibility across
+regions. See [the migration record](../../emulator-update-2026-12-21.md).
+
+When a core inherits settings from the RetroArch global options file, the
+installer leaves those settings in place. Check the effective resolution
+in Core Options after restoring an older profile. These trial installers
+can also change controller settings and global RetroArch hotkeys.
+The targeted update did not run them.
+
+The installer accepts absolute and `~/` profile paths. A relative path
+depends on the frontend's working directory, so the preflight stops
+instead of guessing. Use an unambiguous path to the same options file.
+New Beetle boot defaults are written before installing replacement cores.
+PPSSPP stages both core and assets before switching. If the original
+asset backup already exists and new assets are needed, verify and archive
+that backup separately before retrying. A failed core rename rolls back
+the asset swap. Close RetroArch before installation and keep a separate
+checkpoint for power loss or a forced stop.
+
+Run `bash scripts/armada/test-emulator-profiles.sh` from the PC workspace
+with Git Bash for the offline profile checks. The optional argument is the
+parent of the private `emu-update-20261221` and `emu-enhance-20261221`
+directories. The test uses a temporary home, serves pinned core and asset
+archives from those folders, and simulates Flatpak. It checks initial
+settings, repeat installs, OpenBIOS preflight, inherited options, preservation
+of a save marker and the ES-DE mapping and launcher setup. It does not launch
+a game or contact the device.
 
 - RetroArch udev pad index 0 (the usable virtual Xbox controller);
 - both the D-pad and left analogue stick provide directional input;
@@ -407,7 +455,7 @@ installs Libretro's verified `PPSSPP.zip` system-file package.
 - Select+Start to exit back to ES-DE.
 
 The core downloads use Libretro's changing `latest` URL but fail closed unless
-each extracted ARM64 binary matches its digest observed on 2026-10-14. The
+each extracted ARM64 binary matches its pinned December 20, 2026 build. The
 PPSSPP system-file archive is pinned the same way and its required data-ROM
 checksum is checked. Revalidate and update digests deliberately when upgrading.
 Before the first
@@ -419,7 +467,8 @@ in place.
 PPSSPP is given a core-specific Vulkan override after its first OpenGL launch
 rendered only black on the Pocket 6 Wayland/Adreno desktop. The script preserves
 pre-change PPSSPP option/override files with the suffix
-`.before-rp6-vulkan-trial`. Other cores keep the global RetroArch video driver.
+`.before-rp6-vulkan-trial`. Beetle PSX HW also has a Vulkan override.
+The global RetroArch video driver remains unchanged.
 
 ### 2026-10-16 PS2 Spider-Man batch
 

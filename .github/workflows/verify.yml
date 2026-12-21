@@ -35,3 +35,31 @@ jobs:
               if path.suffix in {".xml", ".svg"}:
                   ET.parse(path)
           PY
+      - name: Test OpenBIOS upgrade guard without a device
+        shell: bash
+        run: |
+          set -eu
+          export HOME="$RUNNER_TEMP/test profile"
+          dir="$HOME/.var/app/org.libretro.RetroArch/config/retroarch"
+          mkdir -p "$dir/config/Beetle PSX" "$dir/system" "$HOME/bin"
+          printf '#!/bin/sh\ntouch "$HOME/flatpak-called"\nexit 1\n' > "$HOME/bin/flatpak"
+          chmod +x "$HOME/bin/flatpak"
+          export PATH="$HOME/bin:$PATH"
+          printf 'beetle_psx_skip_bios = "disabled"\n' > "$dir/config/Beetle PSX/Beetle PSX.opt"
+          check_guard() {
+              if bash scripts/armada/install-retroarch-trial.sh 2>"$HOME/result"; then
+                  echo "Expected the installer to stop before modifying the profile"
+                  exit 1
+              fi
+              grep -Fq "$1" "$HOME/result"
+              test ! -e "$HOME/flatpak-called"
+          }
+          check_guard beetle_psx_skip_bios
+          printf 'beetle_psx_skip_bios = "enabled"\n' > "$dir/config/Beetle PSX/Beetle PSX.opt"
+          printf 'core_options_path = "~/inherited.cfg"\n' > "$dir/retroarch.cfg"
+          printf 'beetle_psx_hw_skip_bios = "disabled"\n' > "$HOME/inherited.cfg"
+          check_guard beetle_psx_hw_skip_bios
+          test ! -e "$dir/config/Beetle PSX HW/Beetle PSX HW.opt"
+          printf 'global_core_options = "1"\n' >> "$dir/retroarch.cfg"
+          printf 'beetle_psx_skip_bios = "disabled"\n' >> "$HOME/inherited.cfg"
+          check_guard beetle_psx_skip_bios
