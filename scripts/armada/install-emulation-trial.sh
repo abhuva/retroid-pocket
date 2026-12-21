@@ -17,8 +17,8 @@ custom_systems=${HOME}/ES-DE/custom_systems
 desktop_entries=${HOME}/.local/share/applications
 
 esde_url=https://gitlab.com/es-de/emulationstation-de/-/package_files/357718204/download
-armsx2_url=https://github.com/ARMSX2/ARMSX2/releases/download/nightly-20261011/ARMSX2-nightly-20261011-0076b5c389-Linux-arm64-4K-pages.AppImage
-armsx2_sha256=850124004329088c32df6e59c5f44133df7e1d6aeeb95cd08e792a756d12a799
+armsx2_url=https://github.com/ARMSX2/ARMSX2/releases/download/3.0.4/ARMSX2-3.0.4-Linux-arm64.AppImage
+armsx2_sha256=7dbc398fd0d83069a382e555338ed030378c1d28e6527328b6cd5c70d9da3df5
 armada_commit=f1e136a24ceff4ba1817dfb71613842e764558ee
 template_base=https://raw.githubusercontent.com/armada-os/armada/${armada_commit}/decky/armada-store/templates/es-de
 
@@ -44,11 +44,17 @@ download_appimage() {
 echo "Installing ES-DE 3.5.0 ARM64..."
 download_appimage "${esde_url}" "${applications}/ES-DE.AppImage"
 
-echo "Installing ARMSX2 nightly-20261011 ARM64 (4K pages)..."
+echo "Installing ARMSX2 3.0.4 ARM64..."
 download_appimage "${armsx2_url}" "${applications}/ARMSX2.AppImage" "${armsx2_sha256}"
 
-echo "Installing Armada's pinned ES-DE mappings..."
+# A configured handheld can have extra systems, custom core order and a
+# collections-only launcher. Seed missing files without replacing those choices.
+echo "Checking Armada's ES-DE mappings..."
 for file in es_find_rules.xml es_systems.xml; do
+    if [[ -e ${custom_systems}/${file} || -L ${custom_systems}/${file} ]]; then
+        printf 'Keeping existing %s\n' "${file}"
+        continue
+    fi
     temporary=$(mktemp "${custom_systems}/.${file}.XXXXXX")
     curl --proto '=https' --tlsv1.2 --location --fail --show-error --retry 3 \
         --output "${temporary}" "${template_base}/${file}"
@@ -56,7 +62,11 @@ for file in es_find_rules.xml es_systems.xml; do
     mv -f -- "${temporary}" "${custom_systems}/${file}"
 done
 
-install -m 0644 /dev/stdin "${desktop_entries}/armada-es-de.desktop" <<EOF
+esde_entry=${desktop_entries}/armada-es-de.desktop
+if [[ -e ${esde_entry} || -L ${esde_entry} ]]; then
+    echo "Keeping existing ES-DE launcher."
+else
+    install -m 0644 /dev/stdin "${esde_entry}" <<EOF
 [Desktop Entry]
 Type=Application
 Name=ES-DE
@@ -66,6 +76,7 @@ Terminal=false
 Categories=Game;Emulator;
 X-Armada-Store=es-de
 EOF
+fi
 
 install -m 0644 /dev/stdin "${desktop_entries}/armada-armsx2.desktop" <<EOF
 [Desktop Entry]

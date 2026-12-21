@@ -326,11 +326,20 @@ Detailed tool usage, installation commands, and rollback syntax are in
 
 This is a practical support summary, not a compatibility promise.
 
-- RetroArch is owner-verified end to end for Game Boy, Game Boy Color, NES,
+- December 21, 2026. Launch games normally in ES-DE. PSP uses 4x resolution.
+  PS1 uses Beetle PSX HW with Skip BIOS, native pixel art profiles and 4x
+  for 3D. Use in-game saves. The HW core now has its own memory cards.
+  NES uses Mesen 2. Super Castlevania IV, Chrono Trigger and Super Metroid
+  use bsnes with 4x HD Mode 7. Other SNES titles stay on Snes9x.
+- ARMSX2 3.0.4 uses 2x for Katamari Damacy, Soulcalibur III, Okami and
+  Dragon Ball Z Budokai Tenkaichi 4. The rest keep native resolution.
+  See [settings and rollback](emulator-profiles-2026-12-21.md) and
+  [the earlier emulator update](emulator-update-2026-12-21.md).
+- The earlier RetroArch cores were owner-verified for Game Boy, Game Boy Color, NES,
   SNES, Mega Drive, GBA, N64, PlayStation, and the selected PSP setup.
-- ARMSX2 is owner-verified for the staged PS2 trial, including controls,
-  save/load state, exit, and return to ES-DE. Its BIOS and disc image are
-  private and must stay out of Git and logs.
+- ARMSX2 2.9 was owner-verified with GTA Vice City, including graphics/audio,
+  controls, pause menu, save/load state, exit, and return to ES-DE. Its BIOS,
+  disc image, and private rollback archive must stay out of Git and logs.
 - RPCS3 is experimental. Terraria, Skyrim, and Dark Souls II have produced
   useful ARM64 compatibility evidence, but the owner does not classify any
   current PS3 trial as playable. Do not promote one based only on a boot or a

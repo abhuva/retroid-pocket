@@ -6,6 +6,9 @@ target one handheld configuration and can change files on a device.
 
 ## Where to start
 
+- [Emulator profiles and recovery](emulator-profiles-2026-12-21.md) covers the December 21 display and compatibility changes.
+- [Emulator update](emulator-update-2026-12-21.md) records the verified builds and launch tests.
+
 - [Workspace guide](readme.txt) covers the everyday workflow.
 - [Armada scripts](scripts/armada/README.md) lists installation steps and rollback procedures.
 - [Library inspector](tools/library-inspector/README.md) explains the PC tools.

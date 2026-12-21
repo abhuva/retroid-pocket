@@ -8,6 +8,24 @@ stock Android installation and the Armada Linux installation.
 
 ## Known system context
 
+- December 21, 2026 on Armada. The later profile deployment added Beetle
+  PSX HW, bsnes and Mesen 2 to the eight updated cores. Preserve PSX and
+  NES command ordering in the custom systems XML, the three SNES game
+  overrides, per-core Vulkan, PS1 native art profiles and the four PS2
+  scale overrides. The active PS1 saves are in Beetle PSX HW. Never
+  repeat the initial card copy over newer progress. Check the profiles
+  record before running an old installer or rebuilding ES-DE mappings.
+  See `emulator-profiles-2026-12-21.md` and the private `emu-enhance-20261221`
+  backups. The earlier eight-core update below predates these settings.
+
+- On 2026-12-21 the RP6 received ARMSX2 3.0.4 and all eight Libretro
+  Linux AArch64 cores from December 20, including PPSSPP assets. Keep
+  Beetle PSX Skip BIOS enabled for this build with the built-in OpenBIOS.
+  With the old value Harmful Park stayed black through 2050 frames.
+  See `emulator-update-2026-12-21.md` for the tests and rollback. Preserve
+  the private device and PC checkpoints `emu-update-20261221`. Prior
+  gameplay and save-state results pertain to the older builds.
+
 - Hardware: Retroid Pocket 6 (Qualcomm SM8550 / Snapdragon 8 Gen 2 family).
 - Internal storage: stock Retroid Android installation.
 - SD card: Armada, a Fedora bootc-based, SteamOS-like ARM64 distribution.
